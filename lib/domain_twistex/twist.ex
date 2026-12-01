@@ -39,6 +39,8 @@ defmodule DomainTwistex.Twist do
     :keyword_tlds,
     :keyword_tlds_scope,
     :compound,
+    :subdomain_prefix,
+    :locale,
     :cyrillic,
     :hosted,
     :hosted_suffixes,
@@ -90,6 +92,8 @@ defmodule DomainTwistex.Twist do
       keyword_tlds: :default,
       keyword_tlds_scope: :active,
       compound: true,
+      subdomain_prefix: true,
+      locale: :auto,
       cyrillic: true,
       hosted: false,
       hosted_suffixes: ["pages.dev"],
@@ -121,7 +125,8 @@ defmodule DomainTwistex.Twist do
       * Permutation options: `:tlds`, `:faux_tld`, `:double_vowel`,
         `:vowel_shuffle`, `:keywords`, `:priority_keywords_only`,
         `:extra_keywords`, `:aliases`, `:keyword_tlds`, `:keyword_tlds_scope`,
-        `:compound`, `:cyrillic`, `:hosted`, `:hosted_suffixes`, `:kinds` — see
+        `:compound`, `:subdomain_prefix`, `:locale`, `:cyrillic`, `:hosted`,
+        `:hosted_suffixes`, `:kinds` — see
         `DomainTwistex.Permutate.generate_permutations/2`
 
   ## Returns

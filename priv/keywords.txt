@@ -104,6 +104,7 @@ call4papers
 callback
 callforproposals
 canada
+cancel
 candidate
 candidates
 care
@@ -150,6 +151,7 @@ cms
 collect
 collection
 collections
+commercial
 committee
 company
 compensation
@@ -188,6 +190,7 @@ customerservice
 cv
 cyber
 cyberark
+cybermonday
 dach
 dashboard
 data
@@ -216,6 +219,7 @@ device
 devices
 directions
 directory
+disable
 disbursement
 disbursements
 discount
@@ -271,6 +275,7 @@ exemption
 experience
 expert
 experts
+express
 extension
 extranet
 faq
@@ -348,6 +353,7 @@ gulf
 hackathon
 headhunter
 help
+help-desk
 helpdesk
 helpme
 hire
@@ -432,6 +438,10 @@ lettersupport
 lifeat
 litigation
 live
+live-chat
+live-support
+livechat
+livesupport
 lock
 locked
 login
@@ -469,6 +479,7 @@ mint
 mobile
 mortgage
 mortgages
+ms365
 msg
 multi
 mx
@@ -476,6 +487,7 @@ my
 my-salesforce
 myaccount
 mysalesforce
+mytrack
 na
 nation
 netiq
@@ -524,6 +536,7 @@ org
 orgs
 orientation
 oskey
+outage
 outlet
 outlets
 outlook
@@ -594,6 +607,8 @@ presentation
 preview
 price
 pricing
+primary
+primaryset
 priv
 privacy
 private
@@ -684,6 +699,7 @@ rfa
 rfp
 role
 roles
+rollback
 rollover
 root
 round
@@ -735,6 +751,7 @@ shipment
 signin
 signon
 signup
+singlesday
 site
 slack
 smtp
@@ -784,6 +801,7 @@ techsupport
 tenant
 tenants
 terminal
+terminate
 terms
 ticket
 ticketportal
