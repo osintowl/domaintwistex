@@ -2,7 +2,7 @@ defmodule DomainTwistex.Permutate do
   @moduledoc """
   Pure Elixir domain permutation generator.
 
-  Generates domain permutations using 20 different algorithms to detect
+  Generates domain permutations using 21 different algorithms to detect
   potential typosquatting, combosquatting, homograph attacks, and other
   domain abuse patterns.
 
@@ -33,6 +33,7 @@ defmodule DomainTwistex.Permutate do
     * DoubleVowelInsertion - Insert vowel between adjacent vowels
     * Keyword - Common phishing, recruiting, SSO, IT, and legal keywords
     * Compound - Two-sided and multi-affix combosquat templates
+    * SubdomainPrefix - Client label in front of a known lure registration
     * Tld - Different TLD variations
     * FauxTld - Fake TLD patterns (optional)
     * Mapped - Character to look-alike mappings (l->1, o->0)
@@ -49,7 +50,7 @@ defmodule DomainTwistex.Permutate do
 
   @kinds ~w(Addition Bitsquatting Homoglyph Hyphenation HyphenationTldBoundary Insertion
             Omission Repetition Replacement Subdomain Transposition VowelSwap VowelShuffle
-            DoubleVowelInsertion Keyword Compound Tld FauxTld Mapped Hosted)
+            DoubleVowelInsertion Keyword Compound SubdomainPrefix Tld FauxTld Mapped Hosted)
 
   @homoglyphs %{
     ?a => ~c"àáâãäåɑạǎăȧą",
@@ -180,19 +181,27 @@ defmodule DomainTwistex.Permutate do
   @priority_keywords ~w(
     login signin auth sso okta passkey mfa 2fa password verify
     account access internal portal support help helpdesk servicedesk ticket tickets
-    security alert update confirm mail webmail office365 m365 azure salesforce
+    security alert update confirm mail webmail office365 m365 ms365 azure salesforce
     zendesk workday billing payment invoice claims report legal legaldept
     hr hire hires hiring career careers job jobs recruiting interview onboarding
     customer admin service notification
+    disable cancel authorize commercial treasury cybermonday
   )
 
   # Load TLDs and keywords at compile time
   @external_resource tlds_path = Path.join(:code.priv_dir(:domaintwistex), "tlds.txt")
   @external_resource keywords_path = Path.join(:code.priv_dir(:domaintwistex), "keywords.txt")
 
+  @external_resource pl_keywords_path =
+                       Path.join([:code.priv_dir(:domaintwistex), "keywords", "pl.txt"])
+
   @tlds tlds_path |> File.read!() |> String.split("\n", trim: true)
   @raw_keywords keywords_path |> File.read!() |> String.split("\n", trim: true)
   @keywords (@raw_keywords ++ @priority_keywords) |> Enum.uniq() |> Enum.sort()
+
+  @locale_keywords %{
+    "pl" => pl_keywords_path |> File.read!() |> String.split("\n", trim: true)
+  }
 
   # Curated default TLD set: high-traffic gTLDs/ccTLDs plus TLDs commonly
   # abused for phishing, recruiting, claims, and legal pretexts.
@@ -202,7 +211,7 @@ defmodule DomainTwistex.Permutate do
     live me us uk co.uk org.uk ca de fr es it nl be ch at se no dk fi pl pt ie eu
     ru ua cz sk hu ro gr tr il in cn hk tw jp kr sg my id ph th vn au com.au nz
     co.nz br com.br mx com.mx ar cl pe za ng ke eg ae sa qa mobi pro name tv cc ws
-    la to fm am gg im ly vip club icu work link click space website fun network
+    la to fm am gg im ly vip club icu work link guide click space website fun network
     email support help services solutions group digital agency company global world
     one inc llc ltd media news blog page bank finance money pay security cyou buzz
     rest cfd sbs bond monster zip mov lol life today host press best run
@@ -214,6 +223,35 @@ defmodule DomainTwistex.Permutate do
     sso internal access acess portal okta login auth mfa passkey
     helpdesk support account hr careers work benefits legal
   )
+
+  # Registrable lure names attested with the client as the left-most label.
+  # These are finite. Digit padding and random letter suffixes are not.
+  @lure_registrations [
+    {"getpasskey", "com"},
+    {"getpasskeys", "com"},
+    {"getpasskeys", "org"},
+    {"trypasskey", "com"},
+    {"passkey-only", "com"},
+    {"passkeysonly", "com"},
+    {"passkeys-only", "com"},
+    {"linkpasskey", "com"},
+    {"passkeylink", "com"},
+    {"okta-ssolink", "com"},
+    {"passkeymigration", "com"},
+    {"authorize-okta", "com"},
+    {"admin-okta", "com"},
+    {"ms365sso", "com"},
+    {"passkey-m365", "com"},
+    {"setupsso", "com"},
+    {"passkeyhelpdesk", "com"},
+    {"passkeysetup", "com"},
+    {"passkeywork", "com"},
+    {"enrollms", "com"}
+  ]
+
+  @dot_infixes ~w(mfa sso passkey)
+  @dot_abuse_tlds ~w(com icu org sbs cfd)
+  @locale_watch_tlds ~w(sbs cfd lol shop top click)
 
   @hosted_default_suffixes ["pages.dev"]
   @hosted_keywords ~w(
@@ -247,6 +285,15 @@ defmodule DomainTwistex.Permutate do
   def keywords, do: @keywords
 
   @doc """
+  Returns locale keyword packs keyed by country code (`"pl"` and so on).
+
+  A pack is applied to a client whose public suffix ends in that country
+  code, or when `:locale` names the pack. Packs stay out of `keywords/0`.
+  """
+  @spec locale_keywords() :: %{optional(String.t()) => [String.t()]}
+  def locale_keywords, do: @locale_keywords
+
+  @doc """
   Returns the prioritized high-signal phishing, SSO, recruiting, and legal keyword list.
   """
   @spec priority_keywords() :: [String.t()]
@@ -270,13 +317,17 @@ defmodule DomainTwistex.Permutate do
     * `:priority_keywords_only` - Alias for `keywords: :priority` (default: false)
     * `:extra_keywords` - Additional keyword strings appended to `:keywords` (default: `[]`)
     * `:aliases` - Short brand tokens or tickers (e.g. `["vrtx"]`) run through
-      `Keyword`, `Compound`, and `Hosted` only (default: `[]`)
+      `Keyword`, `Compound`, `SubdomainPrefix`, and `Hosted` only (default: `[]`)
     * `:keyword_tlds` - Extra TLDs for `Keyword` permutations: `:default` (runs
       priority keywords against `.com` when the target is non-`.com`), `[]`
       (target TLD only), or a list of TLD strings
     * `:keyword_tlds_scope` - `:active` (default, uses active `:keywords` list)
       or `:priority` (uses priority + `:extra_keywords` on explicit `:keyword_tlds`)
     * `:compound` - Include two-sided `Compound` templates (default: true)
+    * `:subdomain_prefix` - Include `SubdomainPrefix` candidates, where the
+      client label sits in front of a known lure name (default: true)
+    * `:locale` - `:auto` (default, uses the pack for the client suffix's
+      country code), `false`, or a pack code such as `"pl"`
     * `:cyrillic` - Include Cyrillic single-char and whole-script homoglyphs (default: true)
     * `:hosted` - Include `Hosted` PaaS subdomain candidates (default: false)
     * `:hosted_suffixes` - PaaS suffixes for `Hosted` (default: `["pages.dev"]`)
@@ -343,8 +394,24 @@ defmodule DomainTwistex.Permutate do
       bad -> raise ArgumentError, "invalid :hosted_suffixes option: #{inspect(bad)}"
     end
 
+    validate_locale!(Keyword.get(opts, :locale, :auto))
     :ok
   end
+
+  defp validate_locale!(value) when value in [:auto, nil, false], do: :ok
+
+  defp validate_locale!(code) when is_atom(code) or is_binary(code) do
+    key = code |> to_string() |> String.trim() |> String.downcase()
+
+    if Map.has_key?(@locale_keywords, key) do
+      :ok
+    else
+      known = @locale_keywords |> Map.keys() |> Enum.sort() |> Enum.join(", ")
+      raise ArgumentError, "unknown :locale #{inspect(code)}; known locales: #{known}"
+    end
+  end
+
+  defp validate_locale!(bad), do: raise(ArgumentError, "invalid :locale option: #{inspect(bad)}")
 
   defp enabled_kinds(opts) do
     case Keyword.get(opts, :kinds) do
@@ -354,6 +421,7 @@ defmodule DomainTwistex.Permutate do
           "VowelShuffle" -> Keyword.get(opts, :vowel_shuffle, false)
           "DoubleVowelInsertion" -> Keyword.get(opts, :double_vowel, true)
           "Compound" -> Keyword.get(opts, :compound, true)
+          "SubdomainPrefix" -> Keyword.get(opts, :subdomain_prefix, true)
           "Hosted" -> Keyword.get(opts, :hosted, false)
           _ -> true
         end)
@@ -386,6 +454,7 @@ defmodule DomainTwistex.Permutate do
   defp generator("Tld", d, _t, opts), do: tld_swap(d, tld_list(opts))
   defp generator("Keyword", d, t, opts), do: keyword(d, t, opts)
   defp generator("Compound", d, t, opts), do: compound(d, t, opts)
+  defp generator("SubdomainPrefix", d, t, opts), do: subdomain_prefix(d, t, opts)
   defp generator("Hosted", d, _t, opts), do: hosted(d, opts)
 
   defp tld_list(opts) do
@@ -414,6 +483,46 @@ defmodule DomainTwistex.Permutate do
     extra = opts |> Keyword.get(:extra_keywords, []) |> normalize_tokens()
     Enum.uniq(base ++ extra)
   end
+
+  defp keyword_locale_words(tld, opts) do
+    words = locale_words(tld, opts)
+
+    cond do
+      words == [] -> []
+      explicit_locale?(opts) or builtin_keywords?(opts) -> words
+      true -> []
+    end
+  end
+
+  defp builtin_keywords?(opts) do
+    case Keyword.get(opts, :keywords) do
+      value when value in [nil, :default, :all, :priority] -> true
+      _ -> false
+    end
+  end
+
+  defp explicit_locale?(opts) do
+    case Keyword.get(opts, :locale, :auto) do
+      value when value in [:auto, nil, false] -> false
+      _ -> true
+    end
+  end
+
+  defp locale_words(tld, opts) do
+    case Keyword.get(opts, :locale, :auto) do
+      value when value in [false, nil] ->
+        []
+
+      :auto ->
+        Map.get(@locale_keywords, tld_country(tld), [])
+
+      code when is_atom(code) or is_binary(code) ->
+        key = code |> to_string() |> String.trim() |> String.downcase()
+        Map.fetch!(@locale_keywords, key)
+    end
+  end
+
+  defp tld_country(tld), do: tld |> String.split(".") |> List.last()
 
   defp priority_with_extra_keywords(opts) do
     extra = opts |> Keyword.get(:extra_keywords, []) |> normalize_tokens()
@@ -538,14 +647,28 @@ defmodule DomainTwistex.Permutate do
     end
   end
 
-  # Hyphenation: Add hyphens between characters
+  # Hyphenation: Add hyphens between characters.
+  # Labels of 3 or 4 alphanumerics also get the fully hyphenated form (`d-h-l`).
   defp hyphenation(domain, tld) do
     chars = String.to_charlist(domain)
 
-    for i <- 1..(length(chars) - 1)//1 do
-      chars |> insert_at(i, ?-) |> perm(tld, "Hyphenation")
+    single =
+      for i <- 1..(length(chars) - 1)//1 do
+        chars |> insert_at(i, ?-) |> perm(tld, "Hyphenation")
+      end
+
+    single ++ full_hyphenation(chars, tld)
+  end
+
+  defp full_hyphenation(chars, tld) when length(chars) in 3..4 do
+    if Enum.all?(chars, &(&1 in ?a..?z or &1 in ?0..?9)) do
+      [perm(Enum.intersperse(chars, ?-), tld, "Hyphenation")]
+    else
+      []
     end
   end
+
+  defp full_hyphenation(_chars, _tld), do: []
 
   # Hyphenation at TLD boundary (for multi-part TLDs)
   defp hyphenation_tld_boundary(domain, tld) do
@@ -686,7 +809,9 @@ defmodule DomainTwistex.Permutate do
   # Keyword: Common phishing, recruiting, SSO, IT, and legal keywords
   defp keyword(domain, tld, opts) do
     targets = [domain | alias_tokens(domain, opts)]
-    tlds_and_keywords = [{tld, active_keywords(opts)} | extra_keyword_tlds(tld, opts)]
+
+    kws = Enum.uniq(active_keywords(opts) ++ keyword_locale_words(tld, opts))
+    tlds_and_keywords = [{tld, kws} | extra_keyword_tlds(tld, opts)]
 
     Stream.flat_map(tlds_and_keywords, fn {target_tld, kws} ->
       Stream.flat_map(targets, fn b ->
@@ -756,6 +881,62 @@ defmodule DomainTwistex.Permutate do
       )
 
     my_forms ++ templates
+  end
+
+  # SubdomainPrefix: the client label in front of a known lure registration.
+  # Digit runs and random suffixes are not generated; they are not a finite list.
+  defp subdomain_prefix(domain, tld, opts) do
+    targets = [domain | alias_tokens(domain, opts)]
+    suffix_label = tld_country(tld)
+    local = locale_words(tld, opts)
+
+    Enum.flat_map(targets, fn brand ->
+      lures =
+        Enum.map(@lure_registrations, fn {label, lure_tld} ->
+          perm("#{brand}.#{label}", lure_tld, "SubdomainPrefix")
+        end)
+
+      doubled =
+        Enum.map(
+          [
+            "#{brand}.#{brand}-okta",
+            "#{brand}.#{brand}-sso",
+            "#{brand}.#{brand}-passkey",
+            "#{brand}.#{brand}-accounts",
+            "#{brand}.my#{brand}sso",
+            "#{brand}.passkey-#{brand}",
+            "#{brand}.accounts-#{brand}"
+          ],
+          &perm(&1, "com", "SubdomainPrefix")
+        )
+
+      dotted = [
+        perm("#{brand}.#{tld}.getpasskey", "org", "SubdomainPrefix"),
+        perm("#{brand}.#{tld}.setupsso", "com", "SubdomainPrefix")
+      ]
+
+      glance =
+        for infix <- @dot_infixes, abuse <- @dot_abuse_tlds do
+          perm("#{brand}.#{suffix_label}-#{infix}", abuse, "SubdomainPrefix")
+        end
+
+      locale_names =
+        for kw <- local, watch_tld <- @locale_watch_tlds do
+          perm("#{brand}.#{kw}", watch_tld, "SubdomainPrefix")
+        end
+
+      orders =
+        if "zamowienia" in local do
+          [
+            perm("#{brand}.e-zamowienia", "sbs", "SubdomainPrefix"),
+            perm("#{brand}.e-zamowienia", "cfd", "SubdomainPrefix")
+          ]
+        else
+          []
+        end
+
+      lures ++ doubled ++ dotted ++ glance ++ locale_names ++ orders
+    end)
   end
 
   # Hosted: Brand subdomains on free-hosting / PaaS suffixes

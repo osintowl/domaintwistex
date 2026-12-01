@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.2.0
+
+### New
+
+- Added `SubdomainPrefix` (on by default, `subdomain_prefix: false` to skip). For one client domain it emits the finite lure names that put that client's label on the left: `{brand}.getpasskey.com`, `{brand}.passkeyhelpdesk.com`, `{brand}.setupsso.com`, double-brand names such as `{brand}.{brand}-okta.com` and `{brand}.passkey-{brand}.com`, and dot-confusion names such as `{brand}.com-mfa.icu` and `{brand}.com.getpasskey.org`. Aliases are included. Digit padding (`pl-44783`) and `<brand>-[a-z]{2,3}` suffixes are not generated.
+- Added `:locale`. `:auto` loads `priv/keywords/pl.txt` when the client's public suffix country code is `pl`. `"pl"` forces that pack. `false` skips it. The pack feeds `Keyword` on a built-in keyword run and `SubdomainPrefix` on the cheap-TLD label watch (`{brand}.oferta.sbs`, `{brand}.e-zamowienia.sbs`). It is not merged into the global keyword list.
+- `Hyphenation` now also emits the fully hyphenated label for 3- and 4-character client names (`dhl.com` → `d-h-l.com`).
+- Added `guide` to the curated TLD list.
+
+### Keywords
+
+Added to `priv/keywords.txt`: `cancel`, `commercial`, `cybermonday`, `disable`, `express`, `help-desk`, `live-chat`, `live-support`, `livechat`, `livesupport`, `ms365`, `mytrack`, `outage`, `primary`, `primaryset`, `rollback`, `singlesday`, and `terminate`. `disable`, `cancel`, `authorize`, `commercial`, `treasury`, `cybermonday`, and `ms365` are on the priority list. Bare `get`, `try`, `only`, and `link` stay off the global list and are only used inside the curated lure names above.
+
 ## v1.1.0
 
 ### New

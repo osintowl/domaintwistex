@@ -23,6 +23,8 @@ defmodule Mix.Tasks.Twist do
       --keyword-tlds LIST     Extra TLDs for keyword permutations (e.g. com,support,claims,legal)
       --keyword-tlds-priority Use priority keywords only on --keyword-tlds
       --no-compound           Skip two-sided Compound permutations (on by default)
+      --no-subdomain-prefix   Skip client-label lure names (on by default)
+      --locale CODE           Locale keyword pack (default: auto from the client suffix)
       --no-cyrillic           Skip Cyrillic homoglyphs (on by default)
       --hosted                Include Hosted PaaS subdomain candidates (off by default)
       --hosted-suffixes LIST  Comma-separated PaaS suffixes (default: pages.dev)
@@ -74,6 +76,8 @@ defmodule Mix.Tasks.Twist do
           keyword_tlds: :string,
           keyword_tlds_priority: :boolean,
           compound: :boolean,
+          subdomain_prefix: :boolean,
+          locale: :string,
           cyrillic: :boolean,
           hosted: :boolean,
           hosted_suffixes: :string,
@@ -133,6 +137,8 @@ defmodule Mix.Tasks.Twist do
         keyword_tlds_scope:
           if(Keyword.get(opts, :keyword_tlds_priority, false), do: :priority, else: :active),
         compound: Keyword.get(opts, :compound, defaults[:compound]),
+        subdomain_prefix: Keyword.get(opts, :subdomain_prefix, defaults[:subdomain_prefix]),
+        locale: Keyword.get(opts, :locale, defaults[:locale]),
         cyrillic: Keyword.get(opts, :cyrillic, defaults[:cyrillic]),
         hosted: Keyword.get(opts, :hosted, defaults[:hosted]),
         hosted_suffixes:

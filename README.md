@@ -4,7 +4,7 @@ DomainTwistex is a pure Elixir library for domain name permutation generation an
 
 ## Features
 
-- **20 permutation algorithms** - Addition, Bitsquatting, Hyphenation, HyphenationTldBoundary, Insertion, Omission, Repetition, Replacement, Subdomain, Transposition, VowelSwap, VowelShuffle, DoubleVowelInsertion, Keyword, Compound, TLD, FauxTLD, Mapped, Homoglyph (Latin + Cyrillic), and Hosted
+- **21 permutation algorithms** - Addition, Bitsquatting, Hyphenation, HyphenationTldBoundary, Insertion, Omission, Repetition, Replacement, Subdomain, Transposition, VowelSwap, VowelShuffle, DoubleVowelInsertion, Keyword, Compound, SubdomainPrefix, TLD, FauxTLD, Mapped, Homoglyph (Latin + Cyrillic), and Hosted
 - **IDN-aware** - homoglyph permutations are punycode-encoded (`xn--`) so they actually resolve; the Unicode form is kept for display
 - **Public-suffix aware** - `https://mail.example.co.uk/login` is analyzed as `example.co.uk`
 - **Two-stage scanning** - one cheap A query per permutation at high concurrency, full enrichment only for registered names
@@ -150,10 +150,12 @@ mix twist -k homoglyph,bitsquatting example.com
 | `keywords` | `:default` | `:default` (full built-in list), `:priority`, or a custom list of strings |
 | `priority_keywords_only` | `false` | Alias for `keywords: :priority` |
 | `extra_keywords` | `[]` | Additional keyword strings appended to `keywords` |
-| `aliases` | `[]` | Brand tickers or short names (e.g. `["vrtx"]`) run through `Keyword`, `Compound`, and `Hosted` |
+| `aliases` | `[]` | Brand tickers or short names (e.g. `["vrtx"]`) run through `Keyword`, `Compound`, `SubdomainPrefix`, and `Hosted` |
 | `keyword_tlds` | `:default` | `:default` (adds `.com` priority pass for non-`.com` targets), `[]`, or a list of TLDs |
 | `keyword_tlds_scope` | `:active` | `:active` or `:priority` for explicit `keyword_tlds` |
 | `compound` | `true` | Include two-sided `Compound` wrappers (`my{b}sso`, `on{b}zendesk`, etc.) |
+| `subdomain_prefix` | `true` | Put the client label in front of a known lure name (`{b}.getpasskey.com`, `{b}.{b}-okta.com`) |
+| `locale` | `:auto` | Locale keyword pack from the client suffix (`"pl"`), or `false` |
 | `cyrillic` | `true` | Include Cyrillic single-character and whole-script homoglyphs |
 | `hosted` | `false` | Include `Hosted` PaaS subdomain candidates (`connect-pages-{b}.pages.dev`, etc.) |
 | `hosted_suffixes` | `["pages.dev"]` | PaaS suffixes used when `hosted` is enabled |
@@ -195,7 +197,7 @@ Results where `wildcard: true`, `public_ips: []`, and `mx_records: []` are filte
 |------|-------------|
 | Addition | Append a-z to domain |
 | Bitsquatting | Flip one bit in each character |
-| Hyphenation | Insert hyphens between characters |
+| Hyphenation | Insert hyphens between characters. Labels of 3–4 characters also get the fully hyphenated form (`d-h-l`) |
 | HyphenationTldBoundary | Hyphenate multi-part TLD boundary |
 | Insertion | Insert adjacent keyboard characters |
 | Omission | Remove each character |
@@ -208,6 +210,7 @@ Results where `wildcard: true`, `public_ips: []`, and `mx_records: []` are filte
 | DoubleVowelInsertion | Insert vowels between vowel pairs |
 | Keyword | Prepend/append phishing, SSO, IT, recruiting, and legal keywords |
 | Compound | Two-sided and multi-affix combosquat templates |
+| SubdomainPrefix | Client label in front of a known lure registration |
 | Tld | Replace TLD with common (or all) TLDs |
 | FauxTld | TLD-like strings appended to the name (opt-in) |
 | Mapped | Character substitutions (l->1, o->0, etc.) at each occurrence |

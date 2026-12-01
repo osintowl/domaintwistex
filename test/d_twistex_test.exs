@@ -15,6 +15,7 @@ defmodule DomainTwistex.PermutateTest do
       assert MapSet.member?(kinds, "Omission")
       assert MapSet.member?(kinds, "Tld")
       assert MapSet.member?(kinds, "Homoglyph")
+      assert MapSet.member?(kinds, "SubdomainPrefix")
     end
 
     test "returns maps with fqdn, tld, and kind keys" do
@@ -276,6 +277,144 @@ defmodule DomainTwistex.PermutateTest do
 
       without_compound = Permutate.generate_permutations("disney.com", compound: false)
       refute Enum.any?(without_compound, &(&1.kind == "Compound"))
+    end
+
+    test "watches one client label against known lure names" do
+      perms = Permutate.generate_permutations("acme.com", kinds: [:subdomain_prefix])
+      fqdns = MapSet.new(perms, & &1.fqdn)
+
+      assert length(perms) < 80
+      refute Enum.any?(fqdns, &String.match?(&1, ~r/\d{5}/))
+      assert MapSet.member?(fqdns, "acme.getpasskey.com")
+      assert MapSet.member?(fqdns, "acme.passkeyhelpdesk.com")
+      assert MapSet.member?(fqdns, "acme.setupsso.com")
+      assert MapSet.member?(fqdns, "acme.passkey-only.com")
+      assert MapSet.member?(fqdns, "acme.acme-okta.com")
+      assert MapSet.member?(fqdns, "acme.passkey-acme.com")
+      assert MapSet.member?(fqdns, "acme.myacmesso.com")
+      assert MapSet.member?(fqdns, "acme.com-mfa.icu")
+      assert MapSet.member?(fqdns, "acme.com.getpasskey.org")
+
+      aliased =
+        "fifththird.com"
+        |> Permutate.generate_permutations(kinds: [:subdomain_prefix], aliases: ["53"])
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(aliased, "53.getpasskey.com")
+      refute MapSet.member?(aliased, "53a.com")
+
+      without = Permutate.generate_permutations("acme.com", subdomain_prefix: false)
+      refute Enum.any?(without, &(&1.kind == "SubdomainPrefix"))
+    end
+
+    test "fully hyphenates labels of three or four characters" do
+      short =
+        "dhl.com"
+        |> Permutate.generate_permutations(kinds: [:hyphenation])
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(short, "d-hl.com")
+      assert MapSet.member?(short, "d-h-l.com")
+
+      long =
+        "example.com"
+        |> Permutate.generate_permutations(kinds: [:hyphenation])
+        |> MapSet.new(& &1.fqdn)
+
+      refute MapSet.member?(long, "e-x-a-m-p-l-e.com")
+    end
+
+    test "priority keywords cover bank-alert prefixes and ms365" do
+      fqdns =
+        "valley.com"
+        |> Permutate.generate_permutations(kinds: [:keyword], keywords: :priority)
+        |> MapSet.new(& &1.fqdn)
+
+      for expected <- [
+            "authorize-valley.com",
+            "disable-valley.com",
+            "cancel-valley.com",
+            "commercial-valley.com",
+            "valley-cybermonday.com",
+            "valleyms365.com"
+          ] do
+        assert MapSet.member?(fqdns, expected), "expected #{expected}"
+      end
+    end
+
+    test "full keyword list covers courier, seasonal, and exact hyphenated lures" do
+      fqdns =
+        "fedex.com"
+        |> Permutate.generate_permutations(kinds: [:keyword])
+        |> MapSet.new(& &1.fqdn)
+
+      for expected <- [
+            "fedex-express.com",
+            "fedex-outage.com",
+            "fedex-rollback.com",
+            "fedex-singlesday.com",
+            "fedex-live-support.com",
+            "help-desk-fedex.com",
+            "fedex-primaryset.com"
+          ] do
+        assert MapSet.member?(fqdns, expected), "expected #{expected}"
+      end
+
+      assert "guide" in Permutate.common_tlds()
+    end
+
+    test "a Polish client domain gets the pl pack without merging it globally" do
+      watched =
+        "allegro.pl"
+        |> Permutate.generate_permutations(
+          kinds: [:keyword, :subdomain_prefix],
+          keywords: :priority
+        )
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(watched, "allegro-oferta.pl")
+      assert MapSet.member?(watched, "oferta-allegro.pl")
+      assert MapSet.member?(watched, "allegro.oferta.sbs")
+      assert MapSet.member?(watched, "allegro.e-zamowienia.sbs")
+      assert MapSet.member?(watched, "allegro.pl-mfa.sbs")
+      refute Enum.any?(watched, &String.match?(&1, ~r/allegro\.pl-\d{5}/))
+
+      custom =
+        "allegro.pl"
+        |> Permutate.generate_permutations(kinds: [:keyword], keywords: ["alpha"])
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(custom, "allegro-alpha.pl")
+      refute MapSet.member?(custom, "allegro-oferta.pl")
+
+      disabled =
+        "allegro.pl"
+        |> Permutate.generate_permutations(kinds: [:keyword], keywords: :priority, locale: false)
+        |> MapSet.new(& &1.fqdn)
+
+      refute MapSet.member?(disabled, "allegro-oferta.pl")
+
+      forced =
+        "acme.com"
+        |> Permutate.generate_permutations(kinds: [:subdomain_prefix], locale: "pl")
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(forced, "acme.oferta.cfd")
+      refute "oferta" in Permutate.keywords()
+
+      lines =
+        :domaintwistex
+        |> :code.priv_dir()
+        |> Path.join("keywords/pl.txt")
+        |> File.read!()
+        |> String.split("\n", trim: true)
+
+      assert lines == Enum.sort(lines)
+      assert lines == Permutate.locale_keywords()["pl"]
+
+      assert_raise ArgumentError, ~r/unknown :locale/, fn ->
+        Permutate.generate_permutations("acme.com", locale: "zz")
+      end
     end
 
     test "homoglyph includes Latin hooks and Cyrillic lookalikes, and respects cyrillic: false" do
