@@ -632,6 +632,7 @@ bozen-suedtirol.it
 bozen-südtirol.it
 bozen.it
 br
+br.com
 br.it
 bradesco
 brand.se
@@ -923,6 +924,7 @@ club.tw
 clubmed
 cm
 cn
+cn.com
 cn.in
 cn.it
 cn.ua
@@ -1032,6 +1034,7 @@ com.cu
 com.cv
 com.cw
 com.cy
+com.de
 com.dm
 com.do
 com.dz
@@ -1251,6 +1254,7 @@ dc.us
 dclk
 dds
 de
+de.com
 de.us
 deal
 dealer
@@ -1573,6 +1577,8 @@ eti.br
 etne.no
 etnedal.no
 eu
+eu.cc
+eu.com
 eu.int
 eun.eg
 eurovision
@@ -1832,6 +1838,7 @@ gaular.no
 gausdal.no
 gay
 gb
+gb.net
 gbiz
 gc.ca
 gd
@@ -2662,6 +2669,7 @@ isumi.chiba.jp
 it
 it.ao
 it.bd
+it.com
 it.kr
 itabashi.tokyo.jp
 itako.ibaraki.jp
@@ -2752,6 +2760,7 @@ joy
 joyo.kyoto.jp
 jp
 jpmorgan
+jpn.com
 jprs
 js.cn
 juegos
@@ -5127,6 +5136,7 @@ rs
 rs.gov.br
 rsvp
 ru
+ru.com
 rugby
 ruhr
 run
@@ -5157,6 +5167,7 @@ s.bg
 s.se
 sa
 sa.au
+sa.com
 sa.cr
 sa.edu.au
 sa.gov.au
@@ -6186,6 +6197,7 @@ uji.kyoto.jp
 ujiie.tochigi.jp
 ujitawara.kyoto.jp
 uk
+uk.com
 uk.in
 uki.kumamoto.jp
 ukiha.fukuoka.jp
@@ -6230,8 +6242,10 @@ urn.arpa
 uruma.okinawa.jp
 uryu.hokkaido.jp
 us
+us.com
 us.gov.pl
 us.in
+us.org
 us.ug
 usa.oita.jp
 ushiku.ibaraki.jp
@@ -6627,6 +6641,7 @@ yuza.yamagata.jp
 yuzawa.niigata.jp
 z.bg
 z.se
+za.com
 zachpomor.pl
 zagan.pl
 zakarpattia.ua

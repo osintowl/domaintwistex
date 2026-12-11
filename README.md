@@ -4,7 +4,7 @@ DomainTwistex is a pure Elixir library for domain name permutation generation an
 
 ## Features
 
-- **21 permutation algorithms** - Addition, Bitsquatting, Hyphenation, HyphenationTldBoundary, Insertion, Omission, Repetition, Replacement, Subdomain, Transposition, VowelSwap, VowelShuffle, DoubleVowelInsertion, Keyword, Compound, SubdomainPrefix, TLD, FauxTLD, Mapped, Homoglyph (Latin + Cyrillic), and Hosted
+- **23 permutation algorithms** - Addition, Bitsquatting, Hyphenation, HyphenationTldBoundary, Insertion, Omission, Repetition, Replacement, Subdomain, Transposition, VowelSwap, VowelShuffle, DoubleVowelInsertion, Keyword, Compound, SubdomainPrefix, TLD, FauxTLD, Mapped, Homoglyph (Latin + Cyrillic), Hosted, NumeralSwap, and TokenReorder
 - **IDN-aware** - homoglyph permutations are punycode-encoded (`xn--`) so they actually resolve; the Unicode form is kept for display
 - **Public-suffix aware** - `https://mail.example.co.uk/login` is analyzed as `example.co.uk`
 - **Two-stage scanning** - one cheap A query per permutation at high concurrency, full enrichment only for registered names
@@ -142,7 +142,7 @@ mix twist -k homoglyph,bitsquatting example.com
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `tlds` | `:common` | `:common` (~160 curated), `:all` (~7K public suffixes), or a list |
+| `tlds` | `:common` | `:common` (curated, including `us.com` and `it.com`), `:pseudo` (common plus the private-suffix class), `:all`, or a list |
 | `kinds` | all | Only these kinds, e.g. `[:homoglyph, "Tld"]` |
 | `faux_tld` | `false` | Include FauxTld permutations |
 | `double_vowel` | `true` | Include DoubleVowelInsertion |
@@ -155,10 +155,18 @@ mix twist -k homoglyph,bitsquatting example.com
 | `keyword_tlds_scope` | `:active` | `:active` or `:priority` for explicit `keyword_tlds` |
 | `compound` | `true` | Include two-sided `Compound` wrappers (`my{b}sso`, `on{b}zendesk`, etc.) |
 | `subdomain_prefix` | `true` | Put the client label in front of a known lure name (`{b}.getpasskey.com`, `{b}.{b}-okta.com`) |
-| `locale` | `:auto` | Locale keyword pack from the client suffix (`"pl"`), or `false` |
+| `locale` | `:auto` | Locale keyword pack from the client suffix (`"pl"`, `"es"`, `"fr"`, `"it"`, `"de"`), or `false` |
 | `cyrillic` | `true` | Include Cyrillic single-character and whole-script homoglyphs |
 | `hosted` | `false` | Include `Hosted` PaaS subdomain candidates (`connect-pages-{b}.pages.dev`, etc.) |
 | `hosted_suffixes` | `["pages.dev"]` | PaaS suffixes used when `hosted` is enabled |
+| `lure_roots` | `[]` | Extra `SubdomainPrefix` registrations (`"label.tld"` or `{label, tld}`) |
+| `years` | `false` | Prefix priority keywords with this year and the next |
+| `keyword_typos` | `false` | Join transposition, repetition, and omission of priority keywords onto the brand |
+| `numeral_swap` | `false` | Swap a digit run at a label edge or hyphen with its Roman numeral |
+| `spelled_numbers` | `false` | With `numeral_swap`, also use English number words (`6` / `six`) |
+| `token_reorder` | `false` | Reorder a hyphenated label, or the tokens in `reorder_parts` |
+| `reorder_parts` | `[]` | Closed-compound tokens, e.g. `["jersey", "mikes"]` |
+| `typo_depth` | `1` | `2` adds a second omission, repetition, or replacement, capped at 48 names per kind |
 
 ## Inspection Results
 
@@ -216,6 +224,8 @@ Results where `wildcard: true`, `public_ips: []`, and `mx_records: []` are filte
 | Mapped | Character substitutions (l->1, o->0, etc.) at each occurrence |
 | Homoglyph | Latin and Cyrillic Unicode look-alike character substitution |
 | Hosted | Brand subdomains on free-hosting / PaaS suffixes (opt-in) |
+| NumeralSwap | Arabic, Roman, and spelled numerals at a label edge (opt-in) |
+| TokenReorder | Reordered multi-word brand tokens (opt-in) |
 
 ## Modules
 

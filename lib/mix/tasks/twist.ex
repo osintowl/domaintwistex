@@ -28,6 +28,15 @@ defmodule Mix.Tasks.Twist do
       --no-cyrillic           Skip Cyrillic homoglyphs (on by default)
       --hosted                Include Hosted PaaS subdomain candidates (off by default)
       --hosted-suffixes LIST  Comma-separated PaaS suffixes (default: pages.dev)
+      --lure-roots LIST       Extra lure registrations (label.tld or label|tld)
+      --years                 Prefix priority keywords with this year and the next
+      --keyword-typos         Join typos of priority keywords onto the brand
+      --numeral-swap          Swap edge digits with Roman numerals
+      --spelled-numbers       Also swap edge digits with English number words
+      --token-reorder         Reorder hyphenated labels or --reorder-parts
+      --reorder-parts LIST    Brand tokens to reorder (e.g. jersey,mikes)
+      --typo-depth N          1 (default) or 2 for a second omission/repetition/replacement
+      --pseudo-tlds           Add the private-suffix class (us.com, it.com, ...) to TLD swaps
       --all-tlds              Use the full public suffix list for TLD swaps (~7K)
       --faux-tld              Include FauxTld permutations
       --vowel-shuffle         Include VowelShuffle permutations
@@ -81,6 +90,15 @@ defmodule Mix.Tasks.Twist do
           cyrillic: :boolean,
           hosted: :boolean,
           hosted_suffixes: :string,
+          lure_roots: :string,
+          years: :boolean,
+          keyword_typos: :boolean,
+          numeral_swap: :boolean,
+          spelled_numbers: :boolean,
+          token_reorder: :boolean,
+          reorder_parts: :string,
+          typo_depth: :integer,
+          pseudo_tlds: :boolean,
           all_tlds: :boolean,
           faux_tld: :boolean,
           vowel_shuffle: :boolean,
@@ -143,7 +161,18 @@ defmodule Mix.Tasks.Twist do
         hosted: Keyword.get(opts, :hosted, defaults[:hosted]),
         hosted_suffixes:
           parse_csv_opt(Keyword.get(opts, :hosted_suffixes)) || defaults[:hosted_suffixes],
-        tlds: if(Keyword.get(opts, :all_tlds, false), do: :all, else: :common),
+        lure_roots: parse_csv_opt(Keyword.get(opts, :lure_roots)) || [],
+        years: Keyword.get(opts, :years, false),
+        keyword_typos: Keyword.get(opts, :keyword_typos, false),
+        numeral_swap:
+          Keyword.get(opts, :numeral_swap, false) or Keyword.get(opts, :spelled_numbers, false),
+        spelled_numbers: Keyword.get(opts, :spelled_numbers, false),
+        token_reorder:
+          Keyword.get(opts, :token_reorder, false) or
+            (parse_csv_opt(Keyword.get(opts, :reorder_parts)) || []) != [],
+        reorder_parts: parse_csv_opt(Keyword.get(opts, :reorder_parts)) || [],
+        typo_depth: Keyword.get(opts, :typo_depth, 1),
+        tlds: tld_choice(opts),
         faux_tld: Keyword.get(opts, :faux_tld, false),
         vowel_shuffle: Keyword.get(opts, :vowel_shuffle, false),
         kinds: parse_kinds(Keyword.get(opts, :kinds))
@@ -204,6 +233,14 @@ defmodule Mix.Tasks.Twist do
       end
     else
       IO.puts("\nNo matching domains found.")
+    end
+  end
+
+  defp tld_choice(opts) do
+    cond do
+      Keyword.get(opts, :all_tlds, false) -> :all
+      Keyword.get(opts, :pseudo_tlds, false) -> :pseudo
+      true -> :common
     end
   end
 

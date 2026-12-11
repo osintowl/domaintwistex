@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.3.0
+
+### New
+
+- Added opt-in `NumeralSwap` (`numeral_swap: true`). A digit run of 1–20 at the start or end of a label, or next to a hyphen, is also emitted as a lowercase Roman numeral (`gta6.com` → `gtavi.com`), and a trailing Roman numeral is emitted as digits (`gtavi.com` → `gta6.com`). `spelled_numbers: true` adds the English words `one` through `ten`.
+- Added opt-in `TokenReorder` (`token_reorder: true`). Hyphenated labels are reordered. `:reorder_parts` reorders a closed compound (`["jersey", "mikes"]` → `mikesjersey.com` and `mikes-jersey.com`). Two or three parts only.
+- Added `:lure_roots` for extra `SubdomainPrefix` registrations (`"rsvpconnect-events.com"` or `{label, tld}`). Built-in lure roots now include `rsvpconnect-events.com`, `addmypasskey.com`, `passkeyadd.com`, `passkeydeploy.com`, and `mountmykey.com`. Thematic host labels `it.`, `helpdesk.`, and `sso.` are emitted on `.support` and `.help`.
+- Added `:years` (default off). It prefixes the priority keywords, plus `christmas`, `xmas`, `bonus`, `giveaway`, and `rewards`, with the current UTC year and the next (`2027-christmas-brand`).
+- Added `:keyword_typos` (default off). Transposition, repetition, and omission of each priority keyword of 4+ letters are joined to the brand.
+- Added `:typo_depth` (`1` or `2`, default `1`). Depth 2 applies one more omission, repetition, or replacement to labels of 5–12 characters, and keeps at most 48 extra names per kind.
+- Added `:pseudo` to `:tlds`. `tlds: :common` now includes `us.com`, `eu.com`, `eu.cc`, `uk.com`, `de.com`, and `it.com`. `tlds: :pseudo` also adds `cn.com`, `sa.com`, `za.com`, `br.com`, `ru.com`, `jpn.com`, `us.org`, `gb.net`, and `com.de`.
+- Locale packs: `es` (`encuesta`), `fr` (`questionnaire`), `it` (`gruppo`), and `de` (`schuhe`). `pl` gains `buty`.
+- `Keyword` now repeats the brand's last letter at a glued suffix (`asics` + `outlet` → `asicssoutlet`) and, when the keyword is also a curated TLD, emits `<brand><keyword>.<keyword>`. `ai` and `ia` are hyphen-only. `bf` is a hyphenated suffix only. `pl` and `de` are bare or hyphenated suffixes.
+- `Compound` templates now include `workfor{brand}`, `work-for-{brand}`, and `auth-{brand}careers`.
+
+### Keywords
+
+Added to `priv/keywords.txt`: `billpay`, `bonus`, `boost`, `chat`, `christmas`, `club`, `customerchat`, `customerhelp`, `deploy`, `deployment`, `dialpad`, `e-card`, `ecard`, `event`, `events`, `getsupport`, `giveaway`, `globalsupport`, `greeting`, `invitation`, `invitations`, `paperless`, `play`, `reactivate`, `rewards`, `rollout`, `rsvp`, `sale`, `shoes`, `signinwith`, `street`, `style`, `toll`, `tolls`, `winter`, and `xmas`.
+
+These stay out of the global list, on purpose: `meeting`, `parking`, `mount`, `party`, `wave`, `flex`, `forge`, `mart`, `booster`, `macos`, `macbook`, `sandwich`, `rspv` (use `:keyword_typos` on `rsvp`), and a second typo edit on by default. `.vu` was already in the TLD list. Registrar and cheap-TLD weighting stays with the caller.
+
 ## v1.2.0
 
 ### New

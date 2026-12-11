@@ -283,7 +283,7 @@ defmodule DomainTwistex.PermutateTest do
       perms = Permutate.generate_permutations("acme.com", kinds: [:subdomain_prefix])
       fqdns = MapSet.new(perms, & &1.fqdn)
 
-      assert length(perms) < 80
+      assert length(perms) < 120
       refute Enum.any?(fqdns, &String.match?(&1, ~r/\d{5}/))
       assert MapSet.member?(fqdns, "acme.getpasskey.com")
       assert MapSet.member?(fqdns, "acme.passkeyhelpdesk.com")
@@ -294,6 +294,21 @@ defmodule DomainTwistex.PermutateTest do
       assert MapSet.member?(fqdns, "acme.myacmesso.com")
       assert MapSet.member?(fqdns, "acme.com-mfa.icu")
       assert MapSet.member?(fqdns, "acme.com.getpasskey.org")
+      assert MapSet.member?(fqdns, "acme.rsvpconnect-events.com")
+      assert MapSet.member?(fqdns, "acme.addmypasskey.com")
+      assert MapSet.member?(fqdns, "acme.mountmykey.com")
+      assert MapSet.member?(fqdns, "it.acme.support")
+      assert MapSet.member?(fqdns, "sso.acme.help")
+
+      extra =
+        "acme.com"
+        |> Permutate.generate_permutations(
+          kinds: [:subdomain_prefix],
+          lure_roots: ["invite.example"]
+        )
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(extra, "acme.invite.example")
 
       aliased =
         "fifththird.com"
@@ -462,6 +477,126 @@ defmodule DomainTwistex.PermutateTest do
              )
     end
 
+    test "december pattern backlog: keywords, suffixes, years, typos, numerals, and reorder" do
+      fqdns =
+        "asics.com"
+        |> Permutate.generate_permutations(kinds: [:keyword])
+        |> MapSet.new(& &1.fqdn)
+
+      for expected <- [
+            "asics-rsvp.com",
+            "asics-tolls.com",
+            "asics-billpay.com",
+            "asics-christmas.com",
+            "asics-giveaway.com",
+            "invitation-asics.com",
+            "asics-ai.com",
+            "ai-asics.com",
+            "asics-bf.com",
+            "asicspl.com",
+            "asics-de.com",
+            "asicssoutlet.com"
+          ] do
+        assert MapSet.member?(fqdns, expected), "expected #{expected}"
+      end
+
+      refute MapSet.member?(fqdns, "asicsai.com")
+      refute MapSet.member?(fqdns, "asicsbf.com")
+      refute "ai" in Permutate.keywords()
+
+      assert "us.com" in Permutate.common_tlds()
+      assert "it.com" in Permutate.common_tlds()
+      assert "cn.com" in Permutate.pseudo_tlds()
+      refute "cn.com" in Permutate.common_tlds()
+
+      tlds =
+        "acme.com"
+        |> Permutate.generate_permutations(kinds: [:tld], tlds: :pseudo)
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(tlds, "acme.us.com")
+      assert MapSet.member?(tlds, "acme.cn.com")
+
+      compounds =
+        "ibm.com"
+        |> Permutate.generate_permutations(kinds: [:compound])
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(compounds, "workforibm.com")
+      assert MapSet.member?(compounds, "auth-ibmcareers.com")
+
+      year = Date.utc_today().year
+
+      years =
+        "homedepot.com"
+        |> Permutate.generate_permutations(kinds: [:keyword], keywords: ["alpha"], years: true)
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(years, "#{year}-christmas-homedepot.com")
+      assert MapSet.member?(years, "#{year + 1}-login-homedepot.com")
+
+      typos =
+        "acme.com"
+        |> Permutate.generate_permutations(
+          kinds: [:keyword],
+          keywords: ["alpha"],
+          keyword_typos: true
+        )
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(typos, "acmelgoin.com")
+      assert MapSet.member?(typos, "acme-alpha.com")
+
+      numerals =
+        "gta6.com"
+        |> Permutate.generate_permutations(kinds: [:numeral_swap], spelled_numbers: true)
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(numerals, "gtavi.com")
+      assert MapSet.member?(numerals, "gtasix.com")
+
+      back =
+        "gtavi.com"
+        |> Permutate.generate_permutations(kinds: [:numeral_swap])
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(back, "gta6.com")
+
+      refute Enum.any?(Permutate.generate_permutations("gta6.com"), &(&1.kind == "NumeralSwap"))
+
+      reordered =
+        "jerseymikes.com"
+        |> Permutate.generate_permutations(
+          kinds: [:token_reorder],
+          reorder_parts: ["jersey", "mikes"]
+        )
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(reordered, "mikesjersey.com")
+      assert MapSet.member?(reordered, "mikes-jersey.com")
+      refute MapSet.member?(reordered, "jerseymikes.com")
+
+      depth =
+        "asics.com"
+        |> Permutate.generate_permutations(kinds: [:omission], typo_depth: 2)
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(depth, "sics.com")
+
+      assert Enum.any?(depth, fn fqdn ->
+               label = String.trim_trailing(fqdn, ".com")
+               String.length(label) == 3
+             end)
+
+      spanish =
+        "tienda.es"
+        |> Permutate.generate_permutations(kinds: [:keyword], keywords: :priority)
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(spanish, "tienda-encuesta.es")
+      refute "encuesta" in Permutate.keywords()
+    end
+
     test "rejects malformed permutation options" do
       assert_raise ArgumentError, fn ->
         Permutate.generate_permutations("test.com", keywords: :bogus)
@@ -469,6 +604,14 @@ defmodule DomainTwistex.PermutateTest do
 
       assert_raise ArgumentError, fn ->
         Permutate.generate_permutations("test.com", keyword_tlds_scope: :bogus)
+      end
+
+      assert_raise ArgumentError, fn ->
+        Permutate.generate_permutations("test.com", typo_depth: 3)
+      end
+
+      assert_raise ArgumentError, fn ->
+        Permutate.generate_permutations("test.com", tlds: :bogus)
       end
     end
   end

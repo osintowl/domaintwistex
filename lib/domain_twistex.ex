@@ -2,7 +2,7 @@ defmodule DomainTwistex do
   @moduledoc """
   Domain permutation and typosquatting detection library.
 
-  DomainTwistex generates domain permutations using 21 different algorithms,
+  DomainTwistex generates domain permutations using 23 different algorithms,
   checks which ones are registered with a fast two-stage DNS pipeline, and
   enriches hits with MX/SPF/DMARC, HTTP/TLS, WHOIS/RDAP data, baseline
   comparison signals, and fuzzy similarity. Results are raw data, left for an
@@ -47,13 +47,19 @@ defmodule DomainTwistex do
     * `:cyrillic` - Include Cyrillic homoglyphs (default: true)
     * `:hosted` - Include `Hosted` PaaS subdomain candidates (default: false)
     * `:hosted_suffixes` - PaaS suffixes for `Hosted` (default: `["pages.dev"]`)
+    * `:lure_roots` - Extra lure registrations for `SubdomainPrefix`
+    * `:years` - Prefix priority keywords with this year and the next (default: false)
+    * `:keyword_typos` - Join typos of priority keywords onto the brand (default: false)
+    * `:numeral_swap` - Arabic/Roman numeral swap at a label edge (default: false)
+    * `:token_reorder` - Reorder hyphenated or caller-supplied brand tokens (default: false)
+    * `:typo_depth` - `1` (default) or `2` for a capped second typo edit
     * `:kinds` - Only generate these permutation kinds, e.g. `[:homoglyph, :bitsquatting]`
 
   See `DomainTwistex.Twist.analyze_domain/2` for the full list.
 
   ## Permutation Types
 
-  The library generates 21 types of domain permutations:
+  The library generates 23 types of domain permutations:
 
     * Addition - Appending characters (examplea.com)
     * Bitsquatting - Single bit flips (axample.com)

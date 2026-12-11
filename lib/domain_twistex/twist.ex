@@ -44,6 +44,14 @@ defmodule DomainTwistex.Twist do
     :cyrillic,
     :hosted,
     :hosted_suffixes,
+    :lure_roots,
+    :years,
+    :keyword_typos,
+    :numeral_swap,
+    :spelled_numbers,
+    :token_reorder,
+    :reorder_parts,
+    :typo_depth,
     :kinds
   ]
   @dns_keys [:nameservers, :dns_timeout, :retries]
@@ -97,6 +105,14 @@ defmodule DomainTwistex.Twist do
       cyrillic: true,
       hosted: false,
       hosted_suffixes: ["pages.dev"],
+      lure_roots: [],
+      years: false,
+      keyword_typos: false,
+      numeral_swap: false,
+      spelled_numbers: false,
+      token_reorder: false,
+      reorder_parts: [],
+      typo_depth: 1,
       kinds: nil
     ]
   end
@@ -126,7 +142,9 @@ defmodule DomainTwistex.Twist do
         `:vowel_shuffle`, `:keywords`, `:priority_keywords_only`,
         `:extra_keywords`, `:aliases`, `:keyword_tlds`, `:keyword_tlds_scope`,
         `:compound`, `:subdomain_prefix`, `:locale`, `:cyrillic`, `:hosted`,
-        `:hosted_suffixes`, `:kinds` — see
+        `:hosted_suffixes`, `:lure_roots`, `:years`, `:keyword_typos`,
+        `:numeral_swap`, `:spelled_numbers`, `:token_reorder`, `:reorder_parts`,
+        `:typo_depth`, `:kinds` — see
         `DomainTwistex.Permutate.generate_permutations/2`
 
   ## Returns

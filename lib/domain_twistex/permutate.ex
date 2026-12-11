@@ -2,7 +2,7 @@ defmodule DomainTwistex.Permutate do
   @moduledoc """
   Pure Elixir domain permutation generator.
 
-  Generates domain permutations using 21 different algorithms to detect
+  Generates domain permutations using 23 different algorithms to detect
   potential typosquatting, combosquatting, homograph attacks, and other
   domain abuse patterns.
 
@@ -38,6 +38,8 @@ defmodule DomainTwistex.Permutate do
     * FauxTld - Fake TLD patterns (optional)
     * Mapped - Character to look-alike mappings (l->1, o->0)
     * Hosted - Brand subdomains on free-hosting / PaaS suffixes (optional)
+    * NumeralSwap - Arabic, Roman, and spelled numerals (optional)
+    * TokenReorder - Reordered multi-word brand tokens (optional)
 
   """
 
@@ -50,7 +52,8 @@ defmodule DomainTwistex.Permutate do
 
   @kinds ~w(Addition Bitsquatting Homoglyph Hyphenation HyphenationTldBoundary Insertion
             Omission Repetition Replacement Subdomain Transposition VowelSwap VowelShuffle
-            DoubleVowelInsertion Keyword Compound SubdomainPrefix Tld FauxTld Mapped Hosted)
+            DoubleVowelInsertion Keyword Compound SubdomainPrefix Tld FauxTld Mapped Hosted
+            NumeralSwap TokenReorder)
 
   @homoglyphs %{
     ?a => ~c"àáâãäåɑạǎăȧą",
@@ -195,13 +198,36 @@ defmodule DomainTwistex.Permutate do
   @external_resource pl_keywords_path =
                        Path.join([:code.priv_dir(:domaintwistex), "keywords", "pl.txt"])
 
+  @external_resource es_keywords_path =
+                       Path.join([:code.priv_dir(:domaintwistex), "keywords", "es.txt"])
+
+  @external_resource fr_keywords_path =
+                       Path.join([:code.priv_dir(:domaintwistex), "keywords", "fr.txt"])
+
+  @external_resource it_keywords_path =
+                       Path.join([:code.priv_dir(:domaintwistex), "keywords", "it.txt"])
+
+  @external_resource de_keywords_path =
+                       Path.join([:code.priv_dir(:domaintwistex), "keywords", "de.txt"])
+
   @tlds tlds_path |> File.read!() |> String.split("\n", trim: true)
   @raw_keywords keywords_path |> File.read!() |> String.split("\n", trim: true)
   @keywords (@raw_keywords ++ @priority_keywords) |> Enum.uniq() |> Enum.sort()
 
   @locale_keywords %{
-    "pl" => pl_keywords_path |> File.read!() |> String.split("\n", trim: true)
+    "pl" => pl_keywords_path |> File.read!() |> String.split("\n", trim: true),
+    "es" => es_keywords_path |> File.read!() |> String.split("\n", trim: true),
+    "fr" => fr_keywords_path |> File.read!() |> String.split("\n", trim: true),
+    "it" => it_keywords_path |> File.read!() |> String.split("\n", trim: true),
+    "de" => de_keywords_path |> File.read!() |> String.split("\n", trim: true)
   }
+
+  # Short tokens that are too noisy for every Keyword join. They are not in
+  # keywords.txt. Hyphen-only tokens never glue to the brand. Suffix-only
+  # tokens are a bare or hyphenated ending (`<brand>pl`, `<brand>-bf`).
+  @hyphen_keywords ~w(ai ia)
+  @suffix_keywords ~w(pl de)
+  @hyphen_suffix_keywords ~w(bf)
 
   # Curated default TLD set: high-traffic gTLDs/ccTLDs plus TLDs commonly
   # abused for phishing, recruiting, claims, and legal pretexts.
@@ -216,8 +242,19 @@ defmodule DomainTwistex.Permutate do
     one inc llc ltd media news blog page bank finance money pay security cyou buzz
     rest cfd sbs bond monster zip mov lol life today host press best run
     career careers jobs claims report legal law attorney
+    us.com eu.com eu.cc uk.com de.com it.com
   )
   @common_tlds Enum.filter(@common_tlds, &(&1 in @tlds))
+
+  # CentralNic-style private suffixes. The evidenced ones are also in
+  # `@common_tlds`. `tlds: :pseudo` adds the rest of the class on top of common.
+  @pseudo_tlds ~w(
+    us.com eu.com eu.cc uk.com de.com it.com
+    cn.com sa.com za.com br.com ru.com jpn.com
+    us.org gb.net com.de
+  )
+  @pseudo_tlds Enum.filter(@pseudo_tlds, &(&1 in @tlds))
+  @common_tld_set MapSet.new(@common_tlds)
 
   @compound_my_suffixes ~w(
     sso internal access acess portal okta login auth mfa passkey
@@ -246,8 +283,54 @@ defmodule DomainTwistex.Permutate do
     {"passkeyhelpdesk", "com"},
     {"passkeysetup", "com"},
     {"passkeywork", "com"},
-    {"enrollms", "com"}
+    {"enrollms", "com"},
+    {"rsvpconnect-events", "com"},
+    {"addmypasskey", "com"},
+    {"passkeyadd", "com"},
+    {"passkeydeploy", "com"},
+    {"mountmykey", "com"}
   ]
+
+  @thematic_host_labels ~w(it helpdesk sso)
+  @thematic_host_tlds ~w(support help)
+
+  @roman_pairs [
+    {"20", "xx"},
+    {"19", "xix"},
+    {"18", "xviii"},
+    {"17", "xvii"},
+    {"16", "xvi"},
+    {"15", "xv"},
+    {"14", "xiv"},
+    {"13", "xiii"},
+    {"12", "xii"},
+    {"11", "xi"},
+    {"10", "x"},
+    {"9", "ix"},
+    {"8", "viii"},
+    {"7", "vii"},
+    {"6", "vi"},
+    {"5", "v"},
+    {"4", "iv"},
+    {"3", "iii"},
+    {"2", "ii"},
+    {"1", "i"}
+  ]
+
+  @spelled_pairs [
+    {"10", "ten"},
+    {"9", "nine"},
+    {"8", "eight"},
+    {"7", "seven"},
+    {"6", "six"},
+    {"5", "five"},
+    {"4", "four"},
+    {"3", "three"},
+    {"2", "two"},
+    {"1", "one"}
+  ]
+
+  @typo_depth_cap 48
 
   @dot_infixes ~w(mfa sso passkey)
   @dot_abuse_tlds ~w(com icu org sbs cfd)
@@ -285,7 +368,13 @@ defmodule DomainTwistex.Permutate do
   def keywords, do: @keywords
 
   @doc """
-  Returns locale keyword packs keyed by country code (`"pl"` and so on).
+  Returns the private-suffix group (`us.com`, `it.com`, and the rest of that class).
+  """
+  @spec pseudo_tlds() :: [String.t()]
+  def pseudo_tlds, do: @pseudo_tlds
+
+  @doc """
+  Returns locale keyword packs keyed by country code (`"pl"`, `"es"`, `"fr"`, `"it"`, `"de"`).
 
   A pack is applied to a client whose public suffix ends in that country
   code, or when `:locale` names the pack. Packs stay out of `keywords/0`.
@@ -307,8 +396,10 @@ defmodule DomainTwistex.Permutate do
 
   ## Options
 
-    * `:tlds` - TLDs for the `Tld` permutation: `:common` (default, ~160
-      curated TLDs), `:all` (full public suffix list, ~7K), or a list of strings
+    * `:tlds` - TLDs for the `Tld` permutation: `:common` (default, curated
+      list, including evidenced private suffixes such as `us.com`), `:pseudo`
+      (common plus the rest of the private-suffix class), `:all` (full public
+      suffix list), or a list of strings
     * `:faux_tld` - Include FauxTld permutations (default: false)
     * `:double_vowel` - Include DoubleVowelInsertion (default: true)
     * `:vowel_shuffle` - Include VowelShuffle (default: false, up to 625 entries)
@@ -331,6 +422,23 @@ defmodule DomainTwistex.Permutate do
     * `:cyrillic` - Include Cyrillic single-char and whole-script homoglyphs (default: true)
     * `:hosted` - Include `Hosted` PaaS subdomain candidates (default: false)
     * `:hosted_suffixes` - PaaS suffixes for `Hosted` (default: `["pages.dev"]`)
+    * `:lure_roots` - Extra `SubdomainPrefix` registrations, as `"label.tld"`
+      strings or `{label, tld}` pairs (default: `[]`)
+    * `:years` - Prefix priority keywords with this year and the next
+      (`2026-login-brand`, default: false)
+    * `:keyword_typos` - Also join transposition, repetition, and omission of
+      priority keywords onto the brand (default: false)
+    * `:numeral_swap` - Include `NumeralSwap` for digit runs at a label edge
+      or a hyphen (default: false)
+    * `:spelled_numbers` - With `NumeralSwap`, also use English number words
+      (default: false)
+    * `:token_reorder` - Include `TokenReorder` (default: false). Hyphenated
+      labels are split automatically. Pass `:reorder_parts` for a closed
+      compound such as `["jersey", "mikes"]`
+    * `:reorder_parts` - Brand tokens to reorder (default: `[]`)
+    * `:typo_depth` - `1` (default) or `2`. Depth 2 applies a second omission,
+      repetition, or replacement on labels of 5–12 characters, capped at 48
+      extra names per kind
     * `:kinds` - Only generate these kinds, as strings (`"Homoglyph"`) or
       atoms (`:homoglyph`). Overrides the boolean kind toggles above.
 
@@ -394,6 +502,40 @@ defmodule DomainTwistex.Permutate do
       bad -> raise ArgumentError, "invalid :hosted_suffixes option: #{inspect(bad)}"
     end
 
+    case Keyword.get(opts, :lure_roots, []) do
+      list when is_list(list) -> :ok
+      bad -> raise ArgumentError, "invalid :lure_roots option: #{inspect(bad)}"
+    end
+
+    case Keyword.get(opts, :reorder_parts, []) do
+      list when is_list(list) -> :ok
+      bad -> raise ArgumentError, "invalid :reorder_parts option: #{inspect(bad)}"
+    end
+
+    for {key, default} <- [
+          years: false,
+          keyword_typos: false,
+          numeral_swap: false,
+          spelled_numbers: false,
+          token_reorder: false
+        ] do
+      case Keyword.get(opts, key, default) do
+        value when is_boolean(value) -> :ok
+        bad -> raise ArgumentError, "invalid #{inspect(key)} option: #{inspect(bad)}"
+      end
+    end
+
+    case Keyword.get(opts, :typo_depth, 1) do
+      depth when depth in [1, 2] -> :ok
+      bad -> raise ArgumentError, "invalid :typo_depth option: #{inspect(bad)}"
+    end
+
+    case Keyword.get(opts, :tlds, :common) do
+      value when value in [:common, :pseudo, :all] -> :ok
+      list when is_list(list) -> :ok
+      bad -> raise ArgumentError, "invalid :tlds option: #{inspect(bad)}"
+    end
+
     validate_locale!(Keyword.get(opts, :locale, :auto))
     :ok
   end
@@ -423,6 +565,8 @@ defmodule DomainTwistex.Permutate do
           "Compound" -> Keyword.get(opts, :compound, true)
           "SubdomainPrefix" -> Keyword.get(opts, :subdomain_prefix, true)
           "Hosted" -> Keyword.get(opts, :hosted, false)
+          "NumeralSwap" -> Keyword.get(opts, :numeral_swap, false)
+          "TokenReorder" -> Keyword.get(opts, :token_reorder, false)
           _ -> true
         end)
 
@@ -441,9 +585,14 @@ defmodule DomainTwistex.Permutate do
   defp generator("Hyphenation", d, t, _), do: hyphenation(d, t)
   defp generator("HyphenationTldBoundary", d, t, _), do: hyphenation_tld_boundary(d, t)
   defp generator("Insertion", d, t, _), do: insertion(d, t)
-  defp generator("Omission", d, t, _), do: omission(d, t)
-  defp generator("Repetition", d, t, _), do: repetition(d, t)
-  defp generator("Replacement", d, t, _), do: replacement(d, t)
+  defp generator("Omission", d, t, opts), do: deepen(omission(d, t), d, t, opts, &omission/2)
+
+  defp generator("Repetition", d, t, opts),
+    do: deepen(repetition(d, t), d, t, opts, &repetition/2)
+
+  defp generator("Replacement", d, t, opts),
+    do: deepen(replacement(d, t), d, t, opts, &replacement/2)
+
   defp generator("Subdomain", d, t, _), do: subdomain(d, t)
   defp generator("Transposition", d, t, _), do: transposition(d, t)
   defp generator("VowelSwap", d, t, _), do: vowel_swap(d, t)
@@ -456,14 +605,37 @@ defmodule DomainTwistex.Permutate do
   defp generator("Compound", d, t, opts), do: compound(d, t, opts)
   defp generator("SubdomainPrefix", d, t, opts), do: subdomain_prefix(d, t, opts)
   defp generator("Hosted", d, _t, opts), do: hosted(d, opts)
+  defp generator("NumeralSwap", d, t, opts), do: numeral_swap(d, t, opts)
+  defp generator("TokenReorder", d, t, opts), do: token_reorder(d, t, opts)
 
   defp tld_list(opts) do
     case Keyword.get(opts, :tlds, :common) do
       :common -> @common_tlds
+      :pseudo -> Enum.uniq(@common_tlds ++ @pseudo_tlds)
       :all -> @tlds
       list when is_list(list) -> normalize_tlds(list)
     end
   end
+
+  defp deepen(perms, domain, tld, opts, fun) do
+    perms = Enum.to_list(perms)
+
+    if Keyword.get(opts, :typo_depth, 1) == 2 and byte_size(domain) in 5..12 do
+      extra =
+        perms
+        |> Enum.map(&label_from_perm(&1, tld))
+        |> Enum.uniq()
+        |> Enum.reject(&(&1 == domain or &1 == ""))
+        |> Enum.flat_map(&fun.(&1, tld))
+        |> Enum.take(@typo_depth_cap)
+
+      perms ++ extra
+    else
+      perms
+    end
+  end
+
+  defp label_from_perm(%{fqdn: fqdn}, tld), do: String.replace_suffix(fqdn, "." <> tld, "")
 
   defp active_keywords(opts) do
     base =
@@ -812,19 +984,135 @@ defmodule DomainTwistex.Permutate do
 
     kws = Enum.uniq(active_keywords(opts) ++ keyword_locale_words(tld, opts))
     tlds_and_keywords = [{tld, kws} | extra_keyword_tlds(tld, opts)]
+    limited? = builtin_keywords?(opts)
 
-    Stream.flat_map(tlds_and_keywords, fn {target_tld, kws} ->
-      Stream.flat_map(targets, fn b ->
-        Stream.flat_map(kws, fn kw ->
-          [
-            perm("#{b}-#{kw}", target_tld, "Keyword"),
-            perm("#{b}#{kw}", target_tld, "Keyword"),
-            perm("#{kw}-#{b}", target_tld, "Keyword"),
-            perm("#{kw}#{b}", target_tld, "Keyword")
-          ]
+    standard =
+      Enum.flat_map(tlds_and_keywords, fn {target_tld, kws} ->
+        Enum.flat_map(targets, fn b ->
+          Enum.flat_map(kws, fn kw ->
+            forms = [
+              perm("#{b}-#{kw}", target_tld, "Keyword"),
+              perm("#{b}#{kw}", target_tld, "Keyword"),
+              perm("#{kw}-#{b}", target_tld, "Keyword"),
+              perm("#{kw}#{b}", target_tld, "Keyword")
+            ]
+
+            doubled =
+              case String.last(b) do
+                last when is_binary(last) and last != "-" ->
+                  [perm("#{b}#{last}#{kw}", target_tld, "Keyword")]
+
+                _ ->
+                  []
+              end
+
+            echoed =
+              if MapSet.member?(@common_tld_set, kw) and kw != target_tld do
+                [
+                  perm("#{b}-#{kw}", kw, "Keyword"),
+                  perm("#{b}#{kw}", kw, "Keyword")
+                ]
+              else
+                []
+              end
+
+            forms ++ doubled ++ echoed
+          end)
         end)
       end)
+
+    extras =
+      Enum.flat_map(targets, fn b ->
+        limited = if limited?, do: limited_keyword_forms(b, tld), else: []
+
+        typos =
+          if Keyword.get(opts, :keyword_typos, false), do: keyword_typo_forms(b, tld), else: []
+
+        years = if Keyword.get(opts, :years, false), do: year_keyword_forms(b, tld), else: []
+        limited ++ typos ++ years
+      end)
+
+    standard ++ extras
+  end
+
+  defp limited_keyword_forms(brand, tld) do
+    hyphen =
+      Enum.flat_map(@hyphen_keywords, fn kw ->
+        [
+          perm("#{brand}-#{kw}", tld, "Keyword"),
+          perm("#{kw}-#{brand}", tld, "Keyword")
+        ]
+      end)
+
+    suffix =
+      Enum.flat_map(@suffix_keywords, fn kw ->
+        [
+          perm("#{brand}#{kw}", tld, "Keyword"),
+          perm("#{brand}-#{kw}", tld, "Keyword")
+        ]
+      end)
+
+    hyphen_suffix =
+      Enum.map(@hyphen_suffix_keywords, fn kw ->
+        perm("#{brand}-#{kw}", tld, "Keyword")
+      end)
+
+    hyphen ++ suffix ++ hyphen_suffix
+  end
+
+  defp keyword_typo_forms(brand, tld) do
+    @priority_keywords
+    |> Enum.concat(~w(group support login))
+    |> Enum.uniq()
+    |> Enum.filter(&(String.length(&1) >= 4 and not String.contains?(&1, "-")))
+    |> Enum.flat_map(&typo_keyword_variants/1)
+    |> Enum.uniq()
+    |> Enum.flat_map(fn kw ->
+      [
+        perm("#{brand}-#{kw}", tld, "Keyword"),
+        perm("#{brand}#{kw}", tld, "Keyword"),
+        perm("#{kw}-#{brand}", tld, "Keyword"),
+        perm("#{kw}#{brand}", tld, "Keyword")
+      ]
     end)
+  end
+
+  defp typo_keyword_variants(keyword) do
+    chars = String.to_charlist(keyword)
+    last = length(chars) - 1
+
+    transposed =
+      for i <- 0..(last - 1)//1,
+          c1 = Enum.at(chars, i),
+          c2 = Enum.at(chars, i + 1),
+          c1 != c2 do
+        chars |> List.replace_at(i, c2) |> List.replace_at(i + 1, c1) |> List.to_string()
+      end
+
+    repeated =
+      for {c, i} <- Enum.with_index(chars), c in ?a..?z do
+        chars |> insert_at(i + 1, c) |> List.to_string()
+      end
+
+    omitted =
+      for i <- 0..last//1 do
+        chars |> List.delete_at(i) |> List.to_string()
+      end
+
+    transposed ++ repeated ++ omitted
+  end
+
+  defp year_keyword_forms(brand, tld) do
+    year = Date.utc_today().year
+
+    kws =
+      @priority_keywords
+      |> Enum.concat(~w(christmas xmas bonus giveaway rewards))
+      |> Enum.uniq()
+
+    for y <- [year, year + 1], kw <- kws do
+      perm("#{y}-#{kw}-#{brand}", tld, "Keyword")
+    end
   end
 
   # Compound: Two-sided and multi-affix combosquat wrappers
@@ -869,6 +1157,9 @@ defmodule DomainTwistex.Permutate do
           "careersat#{b}",
           "careers-at-#{b}",
           "lifeat#{b}careers",
+          "workfor#{b}",
+          "work-for-#{b}",
+          "auth-#{b}careers",
           "join#{b}team",
           "#{b}careershub",
           "#{b}-careers-hub",
@@ -892,9 +1183,14 @@ defmodule DomainTwistex.Permutate do
 
     Enum.flat_map(targets, fn brand ->
       lures =
-        Enum.map(@lure_registrations, fn {label, lure_tld} ->
+        Enum.map(lure_registrations(opts), fn {label, lure_tld} ->
           perm("#{brand}.#{label}", lure_tld, "SubdomainPrefix")
         end)
+
+      thematic =
+        for host <- @thematic_host_labels, thematic_tld <- @thematic_host_tlds do
+          perm("#{host}.#{brand}", thematic_tld, "SubdomainPrefix")
+        end
 
       doubled =
         Enum.map(
@@ -935,9 +1231,47 @@ defmodule DomainTwistex.Permutate do
           []
         end
 
-      lures ++ doubled ++ dotted ++ glance ++ locale_names ++ orders
+      lures ++ thematic ++ doubled ++ dotted ++ glance ++ locale_names ++ orders
     end)
   end
+
+  defp lure_registrations(opts) do
+    extra =
+      opts
+      |> Keyword.get(:lure_roots, [])
+      |> Enum.flat_map(&parse_lure_root/1)
+
+    Enum.uniq(@lure_registrations ++ extra)
+  end
+
+  defp parse_lure_root({label, tld}) do
+    label = label |> to_string() |> String.trim() |> String.downcase()
+    tld = tld |> to_string() |> String.trim() |> String.trim_leading(".") |> String.downcase()
+    if label == "" or tld == "", do: [], else: [{label, tld}]
+  end
+
+  defp parse_lure_root(raw) when is_binary(raw) do
+    raw = raw |> String.trim() |> String.downcase() |> String.trim_leading(".")
+
+    cond do
+      raw == "" ->
+        []
+
+      String.contains?(raw, "|") ->
+        case String.split(raw, "|", parts: 2) do
+          [label, tld] -> parse_lure_root({label, tld})
+          _ -> []
+        end
+
+      true ->
+        case String.split(raw, ".", parts: 2) do
+          [label, tld] -> parse_lure_root({label, tld})
+          _ -> []
+        end
+    end
+  end
+
+  defp parse_lure_root(_), do: []
 
   # Hosted: Brand subdomains on free-hosting / PaaS suffixes
   defp hosted(domain, opts) do
@@ -1009,6 +1343,142 @@ defmodule DomainTwistex.Permutate do
     else
       latin
     end
+  end
+
+  # NumeralSwap: Arabic digits at an edge or a hyphen, and the reverse Roman form.
+  defp numeral_swap(domain, tld, opts) do
+    spelled? = Keyword.get(opts, :spelled_numbers, false)
+    forward = numeral_forward(domain, @roman_pairs)
+
+    forward =
+      if spelled?, do: forward ++ numeral_forward(domain, @spelled_pairs), else: forward
+
+    backward = numeral_backward(domain, @roman_pairs)
+
+    backward =
+      if spelled?, do: backward ++ numeral_backward(domain, @spelled_pairs), else: backward
+
+    (forward ++ backward)
+    |> Enum.reject(&(&1 == domain or &1 == ""))
+    |> Enum.uniq()
+    |> Enum.map(&perm(&1, tld, "NumeralSwap"))
+  end
+
+  defp numeral_forward(label, pairs) do
+    pair_map = Map.new(pairs, fn {digits, word} -> {digits, word} end)
+
+    Regex.scan(~r/\d+/, label, return: :index)
+    |> Enum.flat_map(fn [{start, len}] ->
+      digits = binary_part(label, start, len)
+      word = Map.get(pair_map, digits)
+
+      if word && numeral_boundary?(label, start, len) do
+        [replace_span(label, start, len, word)]
+      else
+        []
+      end
+    end)
+  end
+
+  defp numeral_backward(label, pairs) do
+    tokens = String.split(label, "-")
+
+    tokens
+    |> Enum.with_index()
+    |> Enum.reduce(tokens, fn {token, index}, acc ->
+      case trailing_numeral(token, pairs) do
+        nil ->
+          acc
+
+        replaced ->
+          List.replace_at(acc, index, replaced)
+      end
+    end)
+    |> then(fn replaced ->
+      joined = Enum.join(replaced, "-")
+      if joined == label, do: [], else: [joined]
+    end)
+  end
+
+  defp trailing_numeral(token, pairs) do
+    Enum.find_value(pairs, fn {digits, word} ->
+      cond do
+        token == word ->
+          digits
+
+        String.ends_with?(token, word) and String.length(word) >= 2 ->
+          stem = String.slice(token, 0, String.length(token) - String.length(word))
+          stem <> digits
+
+        true ->
+          nil
+      end
+    end)
+  end
+
+  defp numeral_boundary?(label, start, len) do
+    at_start = start == 0
+    at_end = start + len == byte_size(label)
+    prev_hyphen = start > 0 and binary_part(label, start - 1, 1) == "-"
+    next_hyphen = not at_end and binary_part(label, start + len, 1) == "-"
+    at_start or at_end or prev_hyphen or next_hyphen
+  end
+
+  defp replace_span(label, start, len, word) do
+    binary_part(label, 0, start) <>
+      word <> binary_part(label, start + len, byte_size(label) - start - len)
+  end
+
+  # TokenReorder: swap caller-supplied parts, or the hyphen-separated tokens.
+  defp token_reorder(domain, tld, opts) do
+    parts =
+      case reorder_parts(opts) do
+        parts when length(parts) >= 2 -> parts
+        _ -> hyphen_parts(domain)
+      end
+
+    cond do
+      length(parts) < 2 or length(parts) > 3 ->
+        []
+
+      true ->
+        original_glued = Enum.join(parts, "")
+        original_hyphen = Enum.join(parts, "-")
+
+        parts
+        |> permutations_of()
+        |> Enum.reject(&(&1 == parts))
+        |> Enum.flat_map(fn order ->
+          [
+            perm(Enum.join(order, ""), tld, "TokenReorder"),
+            perm(Enum.join(order, "-"), tld, "TokenReorder")
+          ]
+        end)
+        |> Enum.reject(&(&1.fqdn in ["#{original_glued}.#{tld}", "#{original_hyphen}.#{tld}"]))
+    end
+  end
+
+  defp reorder_parts(opts) do
+    opts
+    |> Keyword.get(:reorder_parts, [])
+    |> normalize_tokens()
+    |> Enum.reject(&(&1 == "" or String.contains?(&1, ".")))
+  end
+
+  defp hyphen_parts(domain) do
+    if String.contains?(domain, "-") do
+      domain
+      |> String.split("-", trim: true)
+      |> Enum.reject(&(&1 == ""))
+    else
+      []
+    end
+  end
+
+  defp permutations_of([a, b]), do: [[a, b], [b, a]]
+
+  defp permutations_of([a, b, c]) do
+    [[a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a]]
   end
 
   defp whole_script_cyrillic(chars, tld) do
