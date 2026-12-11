@@ -1,0 +1,55 @@
+# Publishes domaintwistex when a v* tag is pushed.
+#
+# Hex exchanges this job's GitHub OIDC token for a 15-minute publish token.
+# That requires a workload identity on hex.pm for osintowl/domaintwistex,
+# workflow release.yml, environment release. Leave HEX_API_KEY unset: a stored
+# key is used instead of the OIDC token. With staged publishing on, this job
+# stages the release; a package owner approves it on hex.pm with 2FA.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "27"
+          elixir-version: "1.18"
+      - run: mix deps.get
+      - run: mix test
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "27"
+          elixir-version: "1.18"
+      - name: Publish to Hex
+        run: |
+          set -euo pipefail
+          mix local.hex --force
+          mix deps.get
+          version=$(elixir -e 'IO.write(Regex.run(~r/@version\s+"([^"]+)"/, File.read!("mix.exs")) |> Enum.at(1))')
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$version" != "$tag" ]; then
+            echo "mix.exs version ${version} does not match tag ${GITHUB_REF_NAME}"
+            exit 1
+          fi
+          mix hex.publish --yes
