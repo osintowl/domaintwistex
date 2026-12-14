@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.0
+
+### New
+
+- Added opt-in vertical keyword packs (`:keyword_packs`, CLI `--keyword-packs`, introspection via `Permutate.keyword_packs/0`), starting with the `:crypto` pack (`priv/keywords/crypto.txt`: `datavote`, `governance`, `stake`, `staking`, `vote`, `votedata`, `votehub`, `votes`, `voting`). Packs stay out of the global keyword list so non-crypto runs stay clean, and feed `Keyword`, `Hosted` (`vote-{brand}.pages.dev`, `{brand}-vote.pages.dev`, `votedata-{brand}.pages.dev`, `{brand}-datavote.pages.dev`, etc.), and `NumericAffix`.
+- Added opt-in `NumericAffix` (`numeric_affix: true`, CLI `--numeric-affix`) generating 1–99 counters around hyphenated keyword+brand pairs (`1-vote-gauntlet`, `votes-lighter1`, `graph-votehub33`, and hyphenated trailing counters). Capped to priority keywords plus active packs unless `:keywords` is an explicit list; covers `:aliases`, explicit `:keyword_tlds`, and `:hosted_suffixes` when `hosted: true`.
+
 ## v1.3.0
 
 ### New

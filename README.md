@@ -4,7 +4,7 @@ DomainTwistex is a pure Elixir library for domain name permutation generation an
 
 ## Features
 
-- **23 permutation algorithms** - Addition, Bitsquatting, Hyphenation, HyphenationTldBoundary, Insertion, Omission, Repetition, Replacement, Subdomain, Transposition, VowelSwap, VowelShuffle, DoubleVowelInsertion, Keyword, Compound, SubdomainPrefix, TLD, FauxTLD, Mapped, Homoglyph (Latin + Cyrillic), Hosted, NumeralSwap, and TokenReorder
+- **24 permutation algorithms** - Addition, Bitsquatting, Hyphenation, HyphenationTldBoundary, Insertion, Omission, Repetition, Replacement, Subdomain, Transposition, VowelSwap, VowelShuffle, DoubleVowelInsertion, Keyword, Compound, SubdomainPrefix, TLD, FauxTLD, Mapped, Homoglyph (Latin + Cyrillic), Hosted, NumeralSwap, TokenReorder, and NumericAffix
 - **IDN-aware** - homoglyph permutations are punycode-encoded (`xn--`) so they actually resolve; the Unicode form is kept for display
 - **Public-suffix aware** - `https://mail.example.co.uk/login` is analyzed as `example.co.uk`
 - **Two-stage scanning** - one cheap A query per permutation at high concurrency, full enrichment only for registered names
@@ -150,7 +150,8 @@ mix twist -k homoglyph,bitsquatting example.com
 | `keywords` | `:default` | `:default` (full built-in list), `:priority`, or a custom list of strings |
 | `priority_keywords_only` | `false` | Alias for `keywords: :priority` |
 | `extra_keywords` | `[]` | Additional keyword strings appended to `keywords` |
-| `aliases` | `[]` | Brand tickers or short names (e.g. `["vrtx"]`) run through `Keyword`, `Compound`, `SubdomainPrefix`, and `Hosted` |
+| `keyword_packs` | `[]` | Opt-in vertical keyword packs (e.g. `[:crypto]`) appended to `Keyword`, `Hosted`, and `NumericAffix` |
+| `aliases` | `[]` | Brand tickers or short names (e.g. `["vrtx"]`, `["night"]`, `["graph"]`) run through `Keyword`, `Compound`, `SubdomainPrefix`, `Hosted`, and `NumericAffix` |
 | `keyword_tlds` | `:default` | `:default` (adds `.com` priority pass for non-`.com` targets), `[]`, or a list of TLDs |
 | `keyword_tlds_scope` | `:active` | `:active` or `:priority` for explicit `keyword_tlds` |
 | `compound` | `true` | Include two-sided `Compound` wrappers (`my{b}sso`, `on{b}zendesk`, etc.) |
@@ -167,6 +168,7 @@ mix twist -k homoglyph,bitsquatting example.com
 | `token_reorder` | `false` | Reorder a hyphenated label, or the tokens in `reorder_parts` |
 | `reorder_parts` | `[]` | Closed-compound tokens, e.g. `["jersey", "mikes"]` |
 | `typo_depth` | `1` | `2` adds a second omission, repetition, or replacement, capped at 48 names per kind |
+| `numeric_affix` | `false` | Append or prepend 1–99 counters to hyphenated keyword+brand pairs (capped to priority keywords + active packs unless `keywords` is a list) |
 
 ## Inspection Results
 
@@ -226,6 +228,7 @@ Results where `wildcard: true`, `public_ips: []`, and `mx_records: []` are filte
 | Hosted | Brand subdomains on free-hosting / PaaS suffixes (opt-in) |
 | NumeralSwap | Arabic, Roman, and spelled numerals at a label edge (opt-in) |
 | TokenReorder | Reordered multi-word brand tokens (opt-in) |
+| NumericAffix | 1–2 digit counters on hyphenated keyword+brand pairs (opt-in) |
 
 ## Modules
 

@@ -2,7 +2,7 @@ defmodule DomainTwistex.Permutate do
   @moduledoc """
   Pure Elixir domain permutation generator.
 
-  Generates domain permutations using 23 different algorithms to detect
+  Generates domain permutations using 24 different algorithms to detect
   potential typosquatting, combosquatting, homograph attacks, and other
   domain abuse patterns.
 
@@ -40,6 +40,7 @@ defmodule DomainTwistex.Permutate do
     * Hosted - Brand subdomains on free-hosting / PaaS suffixes (optional)
     * NumeralSwap - Arabic, Roman, and spelled numerals (optional)
     * TokenReorder - Reordered multi-word brand tokens (optional)
+    * NumericAffix - 1-2 digit counters on keyword+brand combos (optional)
 
   """
 
@@ -53,7 +54,7 @@ defmodule DomainTwistex.Permutate do
   @kinds ~w(Addition Bitsquatting Homoglyph Hyphenation HyphenationTldBoundary Insertion
             Omission Repetition Replacement Subdomain Transposition VowelSwap VowelShuffle
             DoubleVowelInsertion Keyword Compound SubdomainPrefix Tld FauxTld Mapped Hosted
-            NumeralSwap TokenReorder)
+            NumeralSwap TokenReorder NumericAffix)
 
   @homoglyphs %{
     ?a => ~c"àáâãäåɑạǎăȧą",
@@ -210,6 +211,9 @@ defmodule DomainTwistex.Permutate do
   @external_resource de_keywords_path =
                        Path.join([:code.priv_dir(:domaintwistex), "keywords", "de.txt"])
 
+  @external_resource crypto_keywords_path =
+                       Path.join([:code.priv_dir(:domaintwistex), "keywords", "crypto.txt"])
+
   @tlds tlds_path |> File.read!() |> String.split("\n", trim: true)
   @raw_keywords keywords_path |> File.read!() |> String.split("\n", trim: true)
   @keywords (@raw_keywords ++ @priority_keywords) |> Enum.uniq() |> Enum.sort()
@@ -220,6 +224,10 @@ defmodule DomainTwistex.Permutate do
     "fr" => fr_keywords_path |> File.read!() |> String.split("\n", trim: true),
     "it" => it_keywords_path |> File.read!() |> String.split("\n", trim: true),
     "de" => de_keywords_path |> File.read!() |> String.split("\n", trim: true)
+  }
+
+  @keyword_packs %{
+    "crypto" => crypto_keywords_path |> File.read!() |> String.split("\n", trim: true)
   }
 
   # Short tokens that are too noisy for every Keyword join. They are not in
@@ -331,6 +339,7 @@ defmodule DomainTwistex.Permutate do
   ]
 
   @typo_depth_cap 48
+  @numeric_affix_range 1..99
 
   @dot_infixes ~w(mfa sso passkey)
   @dot_abuse_tlds ~w(com icu org sbs cfd)
@@ -383,6 +392,14 @@ defmodule DomainTwistex.Permutate do
   def locale_keywords, do: @locale_keywords
 
   @doc """
+  Returns opt-in vertical keyword packs keyed by pack name (e.g. `"crypto"`).
+
+  Enable packs via `:keyword_packs`. Packs stay out of `keywords/0`.
+  """
+  @spec keyword_packs() :: %{optional(String.t()) => [String.t()]}
+  def keyword_packs, do: @keyword_packs
+
+  @doc """
   Returns the prioritized high-signal phishing, SSO, recruiting, and legal keyword list.
   """
   @spec priority_keywords() :: [String.t()]
@@ -407,8 +424,11 @@ defmodule DomainTwistex.Permutate do
       or a custom list of keyword strings
     * `:priority_keywords_only` - Alias for `keywords: :priority` (default: false)
     * `:extra_keywords` - Additional keyword strings appended to `:keywords` (default: `[]`)
-    * `:aliases` - Short brand tokens or tickers (e.g. `["vrtx"]`) run through
-      `Keyword`, `Compound`, `SubdomainPrefix`, and `Hosted` only (default: `[]`)
+    * `:keyword_packs` - Opt-in vertical keyword packs (e.g. `[:crypto]`) appended to
+      `Keyword`, `Hosted`, and `NumericAffix` (default: `[]`)
+    * `:aliases` - Short brand tokens or tickers (e.g. `["vrtx"]`, `["night"]`, `["graph"]`)
+      run through `Keyword`, `Compound`, `SubdomainPrefix`, `Hosted`, and `NumericAffix` only
+      (default: `[]`)
     * `:keyword_tlds` - Extra TLDs for `Keyword` permutations: `:default` (runs
       priority keywords against `.com` when the target is non-`.com`), `[]`
       (target TLD only), or a list of TLD strings
@@ -439,6 +459,9 @@ defmodule DomainTwistex.Permutate do
     * `:typo_depth` - `1` (default) or `2`. Depth 2 applies a second omission,
       repetition, or replacement on labels of 5–12 characters, capped at 48
       extra names per kind
+    * `:numeric_affix` - Include `NumericAffix` 1–99 counters on hyphenated
+      keyword+brand pairs, capped to priority keywords plus active packs unless
+      `:keywords` is an explicit list (default: false)
     * `:kinds` - Only generate these kinds, as strings (`"Homoglyph"`) or
       atoms (`:homoglyph`). Overrides the boolean kind toggles above.
 
@@ -517,7 +540,8 @@ defmodule DomainTwistex.Permutate do
           keyword_typos: false,
           numeral_swap: false,
           spelled_numbers: false,
-          token_reorder: false
+          token_reorder: false,
+          numeric_affix: false
         ] do
       case Keyword.get(opts, key, default) do
         value when is_boolean(value) -> :ok
@@ -537,8 +561,31 @@ defmodule DomainTwistex.Permutate do
     end
 
     validate_locale!(Keyword.get(opts, :locale, :auto))
+    validate_keyword_packs!(Keyword.get(opts, :keyword_packs, []))
     :ok
   end
+
+  defp validate_keyword_packs!(packs) when is_list(packs) do
+    Enum.each(packs, fn
+      pack when is_atom(pack) or is_binary(pack) ->
+        key = pack |> to_string() |> String.trim() |> String.downcase()
+
+        unless Map.has_key?(@keyword_packs, key) do
+          known = @keyword_packs |> Map.keys() |> Enum.sort() |> Enum.join(", ")
+
+          raise ArgumentError,
+                "unknown :keyword_packs entry #{inspect(pack)}; known packs: #{known}"
+        end
+
+      bad ->
+        raise ArgumentError, "invalid :keyword_packs entry: #{inspect(bad)}"
+    end)
+
+    :ok
+  end
+
+  defp validate_keyword_packs!(bad),
+    do: raise(ArgumentError, "invalid :keyword_packs option: #{inspect(bad)}")
 
   defp validate_locale!(value) when value in [:auto, nil, false], do: :ok
 
@@ -567,6 +614,7 @@ defmodule DomainTwistex.Permutate do
           "Hosted" -> Keyword.get(opts, :hosted, false)
           "NumeralSwap" -> Keyword.get(opts, :numeral_swap, false)
           "TokenReorder" -> Keyword.get(opts, :token_reorder, false)
+          "NumericAffix" -> Keyword.get(opts, :numeric_affix, false)
           _ -> true
         end)
 
@@ -607,6 +655,7 @@ defmodule DomainTwistex.Permutate do
   defp generator("Hosted", d, _t, opts), do: hosted(d, opts)
   defp generator("NumeralSwap", d, t, opts), do: numeral_swap(d, t, opts)
   defp generator("TokenReorder", d, t, opts), do: token_reorder(d, t, opts)
+  defp generator("NumericAffix", d, t, opts), do: numeric_affix(d, t, opts)
 
   defp tld_list(opts) do
     case Keyword.get(opts, :tlds, :common) do
@@ -653,7 +702,7 @@ defmodule DomainTwistex.Permutate do
       end
 
     extra = opts |> Keyword.get(:extra_keywords, []) |> normalize_tokens()
-    Enum.uniq(base ++ extra)
+    Enum.uniq(base ++ extra ++ pack_keywords(opts))
   end
 
   defp keyword_locale_words(tld, opts) do
@@ -698,7 +747,17 @@ defmodule DomainTwistex.Permutate do
 
   defp priority_with_extra_keywords(opts) do
     extra = opts |> Keyword.get(:extra_keywords, []) |> normalize_tokens()
-    Enum.uniq(@priority_keywords ++ extra)
+    Enum.uniq(@priority_keywords ++ extra ++ pack_keywords(opts))
+  end
+
+  defp pack_keywords(opts) do
+    opts
+    |> Keyword.get(:keyword_packs, [])
+    |> Enum.flat_map(fn pack ->
+      key = pack |> to_string() |> String.trim() |> String.downcase()
+      Map.fetch!(@keyword_packs, key)
+    end)
+    |> Enum.uniq()
   end
 
   defp alias_tokens(domain, opts) do
@@ -1276,6 +1335,7 @@ defmodule DomainTwistex.Permutate do
   # Hosted: Brand subdomains on free-hosting / PaaS suffixes
   defp hosted(domain, opts) do
     targets = [domain | alias_tokens(domain, opts)]
+    extra_kws = pack_keywords(opts)
 
     suffixes =
       opts
@@ -1284,14 +1344,16 @@ defmodule DomainTwistex.Permutate do
 
     for suffix <- suffixes,
         b <- targets,
-        label <- hosted_labels(b) do
+        label <- hosted_labels(b, extra_kws) do
       perm(label, suffix, "Hosted")
     end
   end
 
-  defp hosted_labels(b) do
+  defp hosted_labels(b, extra_kws) do
+    kws = Enum.uniq(@hosted_keywords ++ extra_kws)
+
     affixed =
-      Enum.flat_map(@hosted_keywords, fn kw ->
+      Enum.flat_map(kws, fn kw ->
         ["#{b}-#{kw}", "#{kw}-#{b}"]
       end)
 
@@ -1479,6 +1541,50 @@ defmodule DomainTwistex.Permutate do
 
   defp permutations_of([a, b, c]) do
     [[a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a]]
+  end
+
+  # NumericAffix: 1-2 digit counters on hyphenated keyword+brand pairs.
+  # Capped to priority keywords plus active packs unless :keywords is an explicit list.
+  defp numeric_affix(domain, tld, opts) do
+    targets = [domain | alias_tokens(domain, opts)]
+
+    kws =
+      case Keyword.get(opts, :keywords) do
+        list when is_list(list) -> active_keywords(opts)
+        _ -> priority_with_extra_keywords(opts)
+      end
+
+    extra_tlds =
+      case Keyword.get(opts, :keyword_tlds, :default) do
+        list when is_list(list) -> normalize_tlds(list)
+        _ -> []
+      end
+
+    hosted_tlds =
+      if Keyword.get(opts, :hosted, false) do
+        opts
+        |> Keyword.get(:hosted_suffixes, @hosted_default_suffixes)
+        |> normalize_tlds()
+      else
+        []
+      end
+
+    target_tlds = Enum.uniq([tld | extra_tlds ++ hosted_tlds])
+
+    for target_tld <- target_tlds,
+        b <- targets,
+        kw <- kws,
+        n <- @numeric_affix_range,
+        label <- [
+          "#{n}-#{kw}-#{b}",
+          "#{kw}-#{b}#{n}",
+          "#{kw}-#{b}-#{n}",
+          "#{n}-#{b}-#{kw}",
+          "#{b}-#{kw}#{n}",
+          "#{b}-#{kw}-#{n}"
+        ] do
+      perm(label, target_tld, "NumericAffix")
+    end
   end
 
   defp whole_script_cyrillic(chars, tld) do

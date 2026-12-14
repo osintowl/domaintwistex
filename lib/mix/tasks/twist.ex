@@ -18,6 +18,7 @@ defmodule Mix.Tasks.Twist do
       --mx-only               Only show domains with MX records
       --priority-keywords     Use only high-priority phishing keywords (faster)
       --extra-keywords LIST   Comma-separated extra keywords to append
+      --keyword-packs LIST    Comma-separated vertical keyword packs (e.g. crypto)
       --keywords-file FILE    Newline-separated custom keyword list file
       --aliases LIST          Comma-separated brand tickers/short names (e.g. vrtx,kmx)
       --keyword-tlds LIST     Extra TLDs for keyword permutations (e.g. com,support,claims,legal)
@@ -36,6 +37,7 @@ defmodule Mix.Tasks.Twist do
       --token-reorder         Reorder hyphenated labels or --reorder-parts
       --reorder-parts LIST    Brand tokens to reorder (e.g. jersey,mikes)
       --typo-depth N          1 (default) or 2 for a second omission/repetition/replacement
+      --numeric-affix         Append or prepend 1-99 counters to keyword+brand pairs
       --pseudo-tlds           Add the private-suffix class (us.com, it.com, ...) to TLD swaps
       --all-tlds              Use the full public suffix list for TLD swaps (~7K)
       --faux-tld              Include FauxTld permutations
@@ -80,6 +82,7 @@ defmodule Mix.Tasks.Twist do
           mx_only: :boolean,
           priority_keywords: :boolean,
           extra_keywords: :string,
+          keyword_packs: :string,
           keywords_file: :string,
           aliases: :string,
           keyword_tlds: :string,
@@ -98,6 +101,7 @@ defmodule Mix.Tasks.Twist do
           token_reorder: :boolean,
           reorder_parts: :string,
           typo_depth: :integer,
+          numeric_affix: :boolean,
           pseudo_tlds: :boolean,
           all_tlds: :boolean,
           faux_tld: :boolean,
@@ -150,6 +154,7 @@ defmodule Mix.Tasks.Twist do
         keywords: parse_keywords_opt(opts),
         priority_keywords_only: Keyword.get(opts, :priority_keywords, false),
         extra_keywords: parse_csv_opt(Keyword.get(opts, :extra_keywords)) || [],
+        keyword_packs: parse_csv_opt(Keyword.get(opts, :keyword_packs)) || [],
         aliases: parse_csv_opt(Keyword.get(opts, :aliases)) || [],
         keyword_tlds: parse_csv_opt(Keyword.get(opts, :keyword_tlds)) || :default,
         keyword_tlds_scope:
@@ -172,6 +177,7 @@ defmodule Mix.Tasks.Twist do
             (parse_csv_opt(Keyword.get(opts, :reorder_parts)) || []) != [],
         reorder_parts: parse_csv_opt(Keyword.get(opts, :reorder_parts)) || [],
         typo_depth: Keyword.get(opts, :typo_depth, 1),
+        numeric_affix: Keyword.get(opts, :numeric_affix, false),
         tlds: tld_choice(opts),
         faux_tld: Keyword.get(opts, :faux_tld, false),
         vowel_shuffle: Keyword.get(opts, :vowel_shuffle, false),

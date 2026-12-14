@@ -2,7 +2,7 @@ defmodule DomainTwistex do
   @moduledoc """
   Domain permutation and typosquatting detection library.
 
-  DomainTwistex generates domain permutations using 23 different algorithms,
+  DomainTwistex generates domain permutations using 24 different algorithms,
   checks which ones are registered with a fast two-stage DNS pipeline, and
   enriches hits with MX/SPF/DMARC, HTTP/TLS, WHOIS/RDAP data, baseline
   comparison signals, and fuzzy similarity. Results are raw data, left for an
@@ -38,7 +38,8 @@ defmodule DomainTwistex do
     * `:tlds` - `:common` (default), `:all`, or a list of TLDs for `Tld` permutations
     * `:keywords` - `:default`, `:priority`, or a custom list of keyword strings
     * `:extra_keywords` - Additional keywords appended to `:keywords`
-    * `:aliases` - Brand tickers or short names run through `Keyword`, `Compound`, and `SubdomainPrefix`
+    * `:keyword_packs` - Opt-in vertical keyword packs (e.g. `[:crypto]`)
+    * `:aliases` - Brand tickers or short names run through `Keyword`, `Compound`, `SubdomainPrefix`, `Hosted`, and `NumericAffix`
     * `:keyword_tlds` - `:default`, `[]`, or a list of extra TLDs for `Keyword` permutations
     * `:keyword_tlds_scope` - `:active` (default) or `:priority` for explicit `:keyword_tlds`
     * `:compound` - Include two-sided `Compound` wrappers (default: true)
@@ -53,13 +54,14 @@ defmodule DomainTwistex do
     * `:numeral_swap` - Arabic/Roman numeral swap at a label edge (default: false)
     * `:token_reorder` - Reorder hyphenated or caller-supplied brand tokens (default: false)
     * `:typo_depth` - `1` (default) or `2` for a capped second typo edit
+    * `:numeric_affix` - 1–99 counters on hyphenated keyword+brand pairs (default: false)
     * `:kinds` - Only generate these permutation kinds, e.g. `[:homoglyph, :bitsquatting]`
 
   See `DomainTwistex.Twist.analyze_domain/2` for the full list.
 
   ## Permutation Types
 
-  The library generates 23 types of domain permutations:
+  The library generates 24 types of domain permutations:
 
     * Addition - Appending characters (examplea.com)
     * Bitsquatting - Single bit flips (axample.com)

@@ -597,6 +597,120 @@ defmodule DomainTwistex.PermutateTest do
       refute "encuesta" in Permutate.keywords()
     end
 
+    test "crypto keyword pack stays opt-in and feeds Keyword and Hosted" do
+      lines =
+        :domaintwistex
+        |> :code.priv_dir()
+        |> Path.join("keywords/crypto.txt")
+        |> File.read!()
+        |> String.split("\n", trim: true)
+
+      assert lines == Enum.uniq(lines)
+      assert lines == Enum.sort(lines)
+      assert Enum.all?(lines, &(&1 == String.downcase(&1)))
+      assert lines == Permutate.keyword_packs()["crypto"]
+
+      for word <- ~w(datavote governance stake staking vote votedata votehub votes voting) do
+        assert word in lines
+        refute word in Permutate.keywords()
+      end
+
+      default_fqdns =
+        "yutori.xyz"
+        |> Permutate.generate_permutations(kinds: [:keyword])
+        |> MapSet.new(& &1.fqdn)
+
+      refute MapSet.member?(default_fqdns, "vote-yutori.xyz")
+
+      apex_fqdns =
+        "vision.com"
+        |> Permutate.generate_permutations(
+          kinds: [:keyword],
+          keyword_packs: [:crypto],
+          keyword_tlds: ["icu", "xyz"],
+          keyword_tlds_scope: :priority
+        )
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(apex_fqdns, "vote-vision.icu")
+      assert MapSet.member?(apex_fqdns, "vision-vote.icu")
+      assert MapSet.member?(apex_fqdns, "vote-vision.xyz")
+
+      hosted_fqdns =
+        "midnight.network"
+        |> Permutate.generate_permutations(
+          kinds: [:hosted],
+          hosted: true,
+          keyword_packs: [:crypto],
+          aliases: ["night", "jump"]
+        )
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(hosted_fqdns, "midnight-vote.pages.dev")
+      assert MapSet.member?(hosted_fqdns, "vote-midnight.pages.dev")
+      assert MapSet.member?(hosted_fqdns, "night-vote.pages.dev")
+      assert MapSet.member?(hosted_fqdns, "jump-votedata.pages.dev")
+      assert MapSet.member?(hosted_fqdns, "midnight-datavote.pages.dev")
+
+      plain_hosted =
+        "frax.finance"
+        |> Permutate.generate_permutations(kinds: [:hosted], hosted: true)
+        |> MapSet.new(& &1.fqdn)
+
+      refute MapSet.member?(plain_hosted, "vote-frax.pages.dev")
+    end
+
+    test "numeric_affix is opt-in, bounded, and covers crypto governance drainer patterns" do
+      refute Enum.any?(
+               Permutate.generate_permutations("gauntlet.xyz"),
+               &(&1.kind == "NumericAffix")
+             )
+
+      crypto_hosted =
+        Permutate.generate_permutations("gauntlet.xyz",
+          kinds: [:numeric_affix],
+          keywords: [],
+          keyword_packs: [:crypto],
+          hosted: true,
+          aliases: ["predict", "lighter", "graph"]
+        )
+
+      fqdns = MapSet.new(crypto_hosted, & &1.fqdn)
+
+      assert MapSet.member?(fqdns, "1-vote-gauntlet.pages.dev")
+      assert MapSet.member?(fqdns, "31-vote-predict.pages.dev")
+      assert MapSet.member?(fqdns, "votes-lighter1.pages.dev")
+      assert MapSet.member?(fqdns, "graph-votehub33.pages.dev")
+      assert MapSet.member?(fqdns, "1-vote-gauntlet.xyz")
+      assert MapSet.member?(fqdns, "graph-votehub-33.pages.dev")
+      # Unhyphenated leading digits are omitted to keep noise bounded
+      refute MapSet.member?(fqdns, "1vote-gauntlet.pages.dev")
+
+      # Single-target, single-TLD crypto-only run is 9 keywords * 99 counters * 6 forms
+      tight =
+        Permutate.generate_permutations("gauntlet.xyz",
+          kinds: [:numeric_affix],
+          keywords: [],
+          keyword_packs: [:crypto]
+        )
+
+      assert length(tight) == 9 * 99 * 6
+
+      # Default :keywords caps NumericAffix to priority keywords + active packs (not all 900+ words)
+      capped =
+        Permutate.generate_permutations("gauntlet.xyz",
+          kinds: [:numeric_affix],
+          keyword_packs: [:crypto]
+        )
+
+      expected_kw_count =
+        (Permutate.priority_keywords() ++ Permutate.keyword_packs()["crypto"])
+        |> Enum.uniq()
+        |> length()
+
+      assert length(capped) == expected_kw_count * 99 * 6
+    end
+
     test "rejects malformed permutation options" do
       assert_raise ArgumentError, fn ->
         Permutate.generate_permutations("test.com", keywords: :bogus)
@@ -612,6 +726,18 @@ defmodule DomainTwistex.PermutateTest do
 
       assert_raise ArgumentError, fn ->
         Permutate.generate_permutations("test.com", tlds: :bogus)
+      end
+
+      assert_raise ArgumentError, ~r/unknown :keyword_packs entry/, fn ->
+        Permutate.generate_permutations("test.com", keyword_packs: [:bogus])
+      end
+
+      assert_raise ArgumentError, fn ->
+        Permutate.generate_permutations("test.com", keyword_packs: :crypto)
+      end
+
+      assert_raise ArgumentError, fn ->
+        Permutate.generate_permutations("test.com", numeric_affix: "yes")
       end
     end
   end

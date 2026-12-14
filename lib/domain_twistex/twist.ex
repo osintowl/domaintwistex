@@ -35,6 +35,7 @@ defmodule DomainTwistex.Twist do
     :priority_keywords_only,
     :keywords,
     :extra_keywords,
+    :keyword_packs,
     :aliases,
     :keyword_tlds,
     :keyword_tlds_scope,
@@ -52,6 +53,7 @@ defmodule DomainTwistex.Twist do
     :token_reorder,
     :reorder_parts,
     :typo_depth,
+    :numeric_affix,
     :kinds
   ]
   @dns_keys [:nameservers, :dns_timeout, :retries]
@@ -96,6 +98,7 @@ defmodule DomainTwistex.Twist do
       priority_keywords_only: false,
       keywords: :default,
       extra_keywords: [],
+      keyword_packs: [],
       aliases: [],
       keyword_tlds: :default,
       keyword_tlds_scope: :active,
@@ -113,6 +116,7 @@ defmodule DomainTwistex.Twist do
       token_reorder: false,
       reorder_parts: [],
       typo_depth: 1,
+      numeric_affix: false,
       kinds: nil
     ]
   end
@@ -140,11 +144,11 @@ defmodule DomainTwistex.Twist do
         by kind (default: false)
       * Permutation options: `:tlds`, `:faux_tld`, `:double_vowel`,
         `:vowel_shuffle`, `:keywords`, `:priority_keywords_only`,
-        `:extra_keywords`, `:aliases`, `:keyword_tlds`, `:keyword_tlds_scope`,
-        `:compound`, `:subdomain_prefix`, `:locale`, `:cyrillic`, `:hosted`,
-        `:hosted_suffixes`, `:lure_roots`, `:years`, `:keyword_typos`,
-        `:numeral_swap`, `:spelled_numbers`, `:token_reorder`, `:reorder_parts`,
-        `:typo_depth`, `:kinds` — see
+        `:extra_keywords`, `:keyword_packs`, `:aliases`, `:keyword_tlds`,
+        `:keyword_tlds_scope`, `:compound`, `:subdomain_prefix`, `:locale`,
+        `:cyrillic`, `:hosted`, `:hosted_suffixes`, `:lure_roots`, `:years`,
+        `:keyword_typos`, `:numeral_swap`, `:spelled_numbers`, `:token_reorder`,
+        `:reorder_parts`, `:typo_depth`, `:numeric_affix`, `:kinds` — see
         `DomainTwistex.Permutate.generate_permutations/2`
 
   ## Returns
