@@ -30,15 +30,22 @@ defmodule DomainTwistex do
     * `:dns_concurrency` - Concurrent existence probes (default: 200)
     * `:timeout` - Enrichment budget per domain in ms (default: 15_000)
     * `:dns_timeout` - Timeout per DNS query in ms (default: 5_000)
+    * `:http_timeout` - Timeout per HTTP/HTTPS request in ms (default: 5_000)
+    * `:retries` - DNS retries on timeout/SERVFAIL (default: 1)
     * `:nameservers` - Resolvers to spread queries across. Default is Cloudflare,
       Google, and Quad9 unfiltered. `nil` uses the system resolver. Probes are
       capped at 40 in flight per resolver, and timeouts are retried once.
     * `:whois` - WHOIS/RDAP lookups for registered hits (default: true; `false` is faster)
     * `:ordered` - Return results in permutation order (default: grouped by kind)
-    * `:tlds` - `:common` (default), `:all`, or a list of TLDs for `Tld` permutations
+    * `:tlds` - `:common` (default), `:pseudo`, `:all`, or a list of TLDs for `Tld` permutations
+    * `:faux_tld` - Include `FauxTld` permutations (default: false)
+    * `:double_vowel` - Include `DoubleVowelInsertion` (default: true)
+    * `:vowel_shuffle` - Include `VowelShuffle` (default: false, up to 625 entries)
     * `:keywords` - `:default`, `:priority`, or a custom list of keyword strings
+    * `:priority_keywords_only` - Alias for `keywords: :priority` (default: false)
     * `:extra_keywords` - Additional keywords appended to `:keywords`
-    * `:keyword_packs` - Opt-in vertical keyword packs (e.g. `[:crypto]`)
+    * `:keyword_packs` - Opt-in vertical keyword packs (e.g. `[:crypto, :cloud]`)
+    * `:products` - Per-brand sub-product names (e.g. `["teams", "outlook", "azure"]`) stacked with `online`, `web`, `login`, and `app` under `Keyword`
     * `:aliases` - Brand tickers or short names run through `Keyword`, `Compound`, `SubdomainPrefix`, `Hosted`, and `NumericAffix`
     * `:keyword_tlds` - `:default`, `[]`, or a list of extra TLDs for `Keyword` permutations
     * `:keyword_tlds_scope` - `:active` (default) or `:priority` for explicit `:keyword_tlds`
@@ -52,7 +59,9 @@ defmodule DomainTwistex do
     * `:years` - Prefix priority keywords with this year and the next (default: false)
     * `:keyword_typos` - Join typos of priority keywords onto the brand (default: false)
     * `:numeral_swap` - Arabic/Roman numeral swap at a label edge (default: false)
+    * `:spelled_numbers` - With `:numeral_swap`, also use English number words (default: false)
     * `:token_reorder` - Reorder hyphenated or caller-supplied brand tokens (default: false)
+    * `:reorder_parts` - Closed-compound tokens for `TokenReorder`, e.g. `["jersey", "mikes"]`
     * `:typo_depth` - `1` (default) or `2` for a capped second typo edit
     * `:numeric_affix` - 1–99 counters on hyphenated keyword+brand pairs (default: false)
     * `:kinds` - Only generate these permutation kinds, e.g. `[:homoglyph, :bitsquatting]`
@@ -74,7 +83,7 @@ defmodule DomainTwistex do
     * Subdomain - Adding dots (ex.ample.com)
     * Transposition - Swapping adjacent characters (exmaple.com)
     * VowelSwap - Replacing vowels (exomple.com)
-    * TLD - Different TLDs (example.net, example.co.uk)
+    * Tld - Different TLDs (example.net, example.co.uk)
     * And more - see `DomainTwistex.Permutate`
 
   """

@@ -1,4 +1,3 @@
-# lib/ex_spf_parser/providers/marketing_platforms.ex
 defmodule DomainTwistex.SPF.Providers.MarketingPlatforms do
   @moduledoc """
   Defines email marketing, automation, and customer engagement platforms including

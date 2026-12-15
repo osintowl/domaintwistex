@@ -99,14 +99,15 @@ defmodule DomainTwistex.Utils do
 
   @doc """
   Enriches an existing domain with DNS records, HTTP/TLS data, WHOIS (unless
-  `whois: false`), and fuzzy similarity scores.
+  `whois: false`), fuzzy similarity scores, and baseline posture `:signals`.
 
   All lookups run concurrently within a shared `:timeout` budget. Lookups
   that don't finish in time fall back to empty defaults and are listed in
   the result's `:timed_out` field, so a slow server never drops the result.
 
   `context` is a map with `:domain` (the original domain, used for fuzzy
-  scores).
+  scores and redirect checks) and optionally `:original` (the enriched
+  baseline map used by `compute_signals/2` to compare nameservers, IPs, and MX).
   """
   @spec enrich(map(), DNS.probe_result(), map(), keyword()) :: map()
   def enrich(permutation, probe, context, opts \\ []) do

@@ -36,6 +36,7 @@ defmodule DomainTwistex.Twist do
     :keywords,
     :extra_keywords,
     :keyword_packs,
+    :products,
     :aliases,
     :keyword_tlds,
     :keyword_tlds_scope,
@@ -99,6 +100,7 @@ defmodule DomainTwistex.Twist do
       keywords: :default,
       extra_keywords: [],
       keyword_packs: [],
+      products: [],
       aliases: [],
       keyword_tlds: :default,
       keyword_tlds_scope: :active,
@@ -144,8 +146,8 @@ defmodule DomainTwistex.Twist do
         by kind (default: false)
       * Permutation options: `:tlds`, `:faux_tld`, `:double_vowel`,
         `:vowel_shuffle`, `:keywords`, `:priority_keywords_only`,
-        `:extra_keywords`, `:keyword_packs`, `:aliases`, `:keyword_tlds`,
-        `:keyword_tlds_scope`, `:compound`, `:subdomain_prefix`, `:locale`,
+        `:extra_keywords`, `:keyword_packs`, `:products`, `:aliases`,
+        `:keyword_tlds`, `:keyword_tlds_scope`, `:compound`, `:subdomain_prefix`, `:locale`,
         `:cyrillic`, `:hosted`, `:hosted_suffixes`, `:lure_roots`, `:years`,
         `:keyword_typos`, `:numeral_swap`, `:spelled_numbers`, `:token_reorder`,
         `:reorder_parts`, `:typo_depth`, `:numeric_affix`, `:kinds` — see

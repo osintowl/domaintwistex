@@ -1,7 +1,7 @@
 defmodule DomainTwistex.MixProject do
   use Mix.Project
 
-  @version "1.4.0"
+  @version "1.5.0"
   @source_url "https://github.com/osintowl/domaintwistex"
 
   def project do
@@ -85,6 +85,9 @@ defmodule DomainTwistex.MixProject do
         "SPF Analysis": [
           DomainTwistex.SPF,
           DomainTwistex.SPF.ProviderCategories
+        ],
+        "SPF Providers": [
+          ~r/^DomainTwistex\.SPF\.Providers\./
         ]
       ]
     ]

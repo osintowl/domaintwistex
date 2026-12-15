@@ -711,6 +711,112 @@ defmodule DomainTwistex.PermutateTest do
       assert length(capped) == expected_kw_count * 99 * 6
     end
 
+    test "cloud keyword pack stays opt-in and covers cloud/hosting infrastructure lures" do
+      lines =
+        :domaintwistex
+        |> :code.priv_dir()
+        |> Path.join("keywords/cloud.txt")
+        |> File.read!()
+        |> String.split("\n", trim: true)
+
+      assert lines == Enum.uniq(lines)
+      assert lines == Enum.sort(lines)
+      assert Enum.all?(lines, &(&1 == String.downcase(&1)))
+      assert lines == Permutate.keyword_packs()["cloud"]
+
+      for word <- ~w(
+            cloudinfra cloudplatform cloudresources compute computeservices
+            hosting infra resources serverinfra servers virtualcompute
+            virtualservers vps vpshosting
+          ) do
+        assert word in lines
+        refute word in Permutate.keywords()
+      end
+
+      default_fqdns =
+        "microsoft.com"
+        |> Permutate.generate_permutations(kinds: [:keyword])
+        |> MapSet.new(& &1.fqdn)
+
+      refute MapSet.member?(default_fqdns, "microsoft-vpshosting.com")
+      refute MapSet.member?(default_fqdns, "microsoft-cloudinfra.com")
+
+      cloud_fqdns =
+        "microsoft.com"
+        |> Permutate.generate_permutations(kinds: [:keyword], keyword_packs: [:cloud])
+        |> MapSet.new(& &1.fqdn)
+
+      for expected <- [
+            "microsoft-vpshosting.com",
+            "microsoft-cloudinfra.com",
+            "microsoft-serverinfra.com",
+            "microsoft-computeservices.com",
+            "microsoft-virtualcompute.com",
+            "microsoft-cloudresources.com",
+            "microsoft-virtualservers.com",
+            "microsoft-cloudplatform.com"
+          ] do
+        assert MapSet.member?(cloud_fqdns, expected), "expected #{expected}"
+      end
+    end
+
+    test "products option emits bounded two-token brand+product+keyword stacks" do
+      perms =
+        Permutate.generate_permutations("microsoft.com",
+          kinds: [:keyword],
+          keywords: [],
+          products: ["teams", "iis"]
+        )
+
+      fqdns = MapSet.new(perms, & &1.fqdn)
+
+      assert length(perms) == 2 * 13
+      assert MapSet.member?(fqdns, "microsoft-teams-online.com")
+      assert MapSet.member?(fqdns, "microsoft-teams-web.com")
+      assert MapSet.member?(fqdns, "microsoft-webteams.com")
+      assert MapSet.member?(fqdns, "microsoft-web-teams.com")
+      assert MapSet.member?(fqdns, "microsoft-teams-login.com")
+      assert MapSet.member?(fqdns, "microsoft-teams-app.com")
+      assert MapSet.member?(fqdns, "microsoft-teams.com")
+      assert MapSet.member?(fqdns, "microsoft-iis.com")
+      # Three-letter products are kept hyphen-delimited rather than glued to the brand
+      refute MapSet.member?(fqdns, "microsoftiis.com")
+
+      default_fqdns =
+        "microsoft.com"
+        |> Permutate.generate_permutations(kinds: [:keyword])
+        |> MapSet.new(& &1.fqdn)
+
+      refute MapSet.member?(default_fqdns, "microsoft-teams-online.com")
+    end
+
+    test "SubdomainPrefix includes mail-verification carrier apexes and exposes lure_registrations/0" do
+      for pair <- [
+            {"mail-verify-center", "com"},
+            {"verify-center", "com"},
+            {"verifycenter", "com"},
+            {"mailverify", "com"}
+          ] do
+        assert pair in Permutate.lure_registrations()
+      end
+
+      nab =
+        "nab.com.au"
+        |> Permutate.generate_permutations(kinds: [:subdomain_prefix])
+        |> MapSet.new(& &1.fqdn)
+
+      zalando =
+        "zalando.de"
+        |> Permutate.generate_permutations(kinds: [:subdomain_prefix])
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(nab, "nab.mail-verify-center.com")
+      assert MapSet.member?(nab, "nab.verify-center.com")
+      assert MapSet.member?(nab, "nab.verifycenter.com")
+      assert MapSet.member?(nab, "nab.mailverify.com")
+      assert MapSet.member?(zalando, "zalando.mail-verify-center.com")
+    end
+
     test "rejects malformed permutation options" do
       assert_raise ArgumentError, fn ->
         Permutate.generate_permutations("test.com", keywords: :bogus)
@@ -734,6 +840,10 @@ defmodule DomainTwistex.PermutateTest do
 
       assert_raise ArgumentError, fn ->
         Permutate.generate_permutations("test.com", keyword_packs: :crypto)
+      end
+
+      assert_raise ArgumentError, fn ->
+        Permutate.generate_permutations("test.com", products: "teams")
       end
 
       assert_raise ArgumentError, fn ->

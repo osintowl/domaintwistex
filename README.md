@@ -27,7 +27,7 @@ Add `domaintwistex` to your list of dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:domaintwistex, "~> 1.1"}
+    {:domaintwistex, "~> 1.5"}
   ]
 end
 ```
@@ -103,7 +103,28 @@ result = DomainTwistex.analyze_mx("example.com")
 permutations = DomainTwistex.permutations("example.com")
 # => [%{fqdn: "examplea.com", tld: "com", kind: "Addition"}, ...]
 
-permutations = DomainTwistex.permutations("example.com", tlds: :all, faux_tld: true)
+# Full TLD list + FauxTld
+DomainTwistex.permutations("example.com", tlds: :all, faux_tld: true)
+
+# Crypto governance pack + Hosted pages.dev + NumericAffix + brand alias
+DomainTwistex.permutations("thegraph.com",
+  keyword_packs: [:crypto],
+  hosted: true,
+  numeric_affix: true,
+  keywords: [],
+  aliases: ["graph"]
+)
+
+# Cloud/infra pack + per-brand product stacking
+DomainTwistex.permutations("microsoft.com",
+  keyword_packs: [:cloud],
+  products: ["teams", "outlook", "azure", "iis"]
+)
+
+# Built-in wordlists and carrier apexes (for CT / passive DNS watchlists)
+DomainTwistex.Permutate.keyword_packs()
+DomainTwistex.Permutate.locale_keywords()
+DomainTwistex.Permutate.lure_registrations()
 ```
 
 ### Distributed Scanning
@@ -122,6 +143,12 @@ mix twist -c 100 --no-whois example.com
 mix twist -n 1.1.1.1 -n 8.8.8.8 --dns-concurrency 500 example.com
 mix twist --format json -o results.json example.com
 mix twist -k homoglyph,bitsquatting example.com
+mix twist --keyword-packs crypto --hosted --numeric-affix --aliases graph thegraph.com
+mix twist --keyword-packs cloud --products teams,outlook,azure microsoft.com
+mix twist --pseudo-tlds --locale false example.pl
+
+# Refresh the bundled IANA WHOIS server map (priv/whois_servers.json)
+mix update_whois_servers
 ```
 
 ## Options
@@ -150,17 +177,18 @@ mix twist -k homoglyph,bitsquatting example.com
 | `keywords` | `:default` | `:default` (full built-in list), `:priority`, or a custom list of strings |
 | `priority_keywords_only` | `false` | Alias for `keywords: :priority` |
 | `extra_keywords` | `[]` | Additional keyword strings appended to `keywords` |
-| `keyword_packs` | `[]` | Opt-in vertical keyword packs (e.g. `[:crypto]`) appended to `Keyword`, `Hosted`, and `NumericAffix` |
+| `keyword_packs` | `[]` | Opt-in vertical keyword packs (e.g. `[:crypto, :cloud]`) appended to `Keyword`, `Hosted`, and `NumericAffix` |
+| `products` | `[]` | Per-brand sub-product names (e.g. `["teams", "outlook", "azure"]`) stacked with `online`, `web`, `login`, and `app` under `Keyword` |
 | `aliases` | `[]` | Brand tickers or short names (e.g. `["vrtx"]`, `["night"]`, `["graph"]`) run through `Keyword`, `Compound`, `SubdomainPrefix`, `Hosted`, and `NumericAffix` |
 | `keyword_tlds` | `:default` | `:default` (adds `.com` priority pass for non-`.com` targets), `[]`, or a list of TLDs |
 | `keyword_tlds_scope` | `:active` | `:active` or `:priority` for explicit `keyword_tlds` |
 | `compound` | `true` | Include two-sided `Compound` wrappers (`my{b}sso`, `on{b}zendesk`, etc.) |
-| `subdomain_prefix` | `true` | Put the client label in front of a known lure name (`{b}.getpasskey.com`, `{b}.{b}-okta.com`) |
-| `locale` | `:auto` | Locale keyword pack from the client suffix (`"pl"`, `"es"`, `"fr"`, `"it"`, `"de"`), or `false` |
+| `subdomain_prefix` | `true` | Put the client label (and `aliases`) in front of known lure/carrier names (`{b}.getpasskey.com`, `{b}.mail-verify-center.com`, `{b}.{b}-okta.com`) |
+| `locale` | `:auto` | `:auto` (from client suffix: `"pl"`, `"es"`, `"fr"`, `"it"`, `"de"`), an explicit pack code (e.g. `"pl"`), or `false` |
 | `cyrillic` | `true` | Include Cyrillic single-character and whole-script homoglyphs |
-| `hosted` | `false` | Include `Hosted` PaaS subdomain candidates (`connect-pages-{b}.pages.dev`, etc.) |
+| `hosted` | `false` | Include `Hosted` PaaS subdomain candidates (`connect-pages-{b}.pages.dev`, plus active `keyword_packs` labels) |
 | `hosted_suffixes` | `["pages.dev"]` | PaaS suffixes used when `hosted` is enabled |
-| `lure_roots` | `[]` | Extra `SubdomainPrefix` registrations (`"label.tld"` or `{label, tld}`) |
+| `lure_roots` | `[]` | Extra `SubdomainPrefix` registrations (`"label.tld"` or `{label, tld}`) appended to `Permutate.lure_registrations/0` |
 | `years` | `false` | Prefix priority keywords with this year and the next |
 | `keyword_typos` | `false` | Join transposition, repetition, and omission of priority keywords onto the brand |
 | `numeral_swap` | `false` | Swap a digit run at a label edge or hyphen with its Roman numeral |
@@ -168,7 +196,7 @@ mix twist -k homoglyph,bitsquatting example.com
 | `token_reorder` | `false` | Reorder a hyphenated label, or the tokens in `reorder_parts` |
 | `reorder_parts` | `[]` | Closed-compound tokens, e.g. `["jersey", "mikes"]` |
 | `typo_depth` | `1` | `2` adds a second omission, repetition, or replacement, capped at 48 names per kind |
-| `numeric_affix` | `false` | Append or prepend 1–99 counters to hyphenated keyword+brand pairs (capped to priority keywords + active packs unless `keywords` is a list) |
+| `numeric_affix` | `false` | Append or prepend 1–99 counters to hyphenated keyword+brand pairs across target domain, `aliases`, explicit `keyword_tlds`, and `hosted_suffixes` (when `hosted: true`); capped to priority keywords + active packs unless `keywords` is a list |
 
 ## Inspection Results
 
@@ -193,10 +221,10 @@ Each permutation result includes:
 | `dmarc` | map | DMARC policy |
 | `nameservers` | [string] | Name servers |
 | `wildcard` | boolean | Whether wildcard DNS is configured under the domain |
-| `server_response` | map | `%{http: ..., https: ..., tls: ...}` - status, server, location, title, certificate |
-| `whois` | map or nil | WHOIS/RDAP data (registrar, dates, `age_days`); nil if disabled or the lookup failed |
+| `server_response` | map | `%{http: ..., https: ..., tls: ...}` (status, server, location, title, certificate), or `%{status: :skipped, reason: ...}` when no public IP is present or HTTP times out |
+| `whois` | map or nil | WHOIS/RDAP data (`registrar`, `creation_date`, `age_days`, `expiration_date`, `registered`, `source`); nil if disabled or lookup failed |
 | `signals` | map | Baseline/posture flags (`shares_nameservers`, `shares_ips`, `shares_mx`, `redirects_to_original`, `has_mx`, `web_only`) |
-| `fuzzy` | map | Similarity scores |
+| `fuzzy` | map | Similarity scores (`jaro_winkler`, `levenshtein`, `levenshtein_normalized`, `char_diff`, `keyboard_proximity`, `tld_changed`) |
 | `timed_out` | [atom] | Checks that didn't finish within the budget |
 
 Results where `wildcard: true`, `public_ips: []`, and `mx_records: []` are filtered out, as are hits whose IPs match their TLD's registry wildcard.
@@ -241,8 +269,11 @@ Results where `wildcard: true`, `public_ips: []`, and `mx_records: []` are filte
 - `DomainTwistex.HTTP` — HTTP/HTTPS and TLS certificate probing
 - `DomainTwistex.Utils` — Enrichment, IP classification, fuzzy matching
 - `DomainTwistex.SPF` — SPF record parser with provider categorization
+- `DomainTwistex.SPF.ProviderCategories` — SPF provider category definitions
 - `DomainTwistex.Whois` — RDAP/WHOIS domain lookups
 - `DomainTwistex.ResolverError` — Raised when the configured resolvers don't answer at all
+- `Mix.Tasks.Twist` — `mix twist` CLI scanner
+- `Mix.Tasks.UpdateWhoisServers` — `mix update_whois_servers` IANA WHOIS map updater
 
 ## License
 

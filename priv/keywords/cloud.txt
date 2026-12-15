@@ -1,0 +1,14 @@
+cloudinfra
+cloudplatform
+cloudresources
+compute
+computeservices
+hosting
+infra
+resources
+serverinfra
+servers
+virtualcompute
+virtualservers
+vps
+vpshosting

@@ -8,6 +8,7 @@ defmodule Mix.Tasks.Twist do
 
   ## Options
 
+      -h, --help              Show this help message
       -c, --concurrency NUM   Concurrent enrichments (default: max(CPU * 4, 16))
       --dns-concurrency NUM   Concurrent DNS existence probes (default: 200, capped at 40 per resolver)
       -t, --timeout MS        Enrichment budget per domain in ms (default: 15000)
@@ -18,14 +19,15 @@ defmodule Mix.Tasks.Twist do
       --mx-only               Only show domains with MX records
       --priority-keywords     Use only high-priority phishing keywords (faster)
       --extra-keywords LIST   Comma-separated extra keywords to append
-      --keyword-packs LIST    Comma-separated vertical keyword packs (e.g. crypto)
+      --keyword-packs LIST    Comma-separated vertical keyword packs (e.g. crypto,cloud)
+      --products LIST         Comma-separated sub-product names (e.g. teams,outlook,azure)
       --keywords-file FILE    Newline-separated custom keyword list file
       --aliases LIST          Comma-separated brand tickers/short names (e.g. vrtx,kmx)
       --keyword-tlds LIST     Extra TLDs for keyword permutations (e.g. com,support,claims,legal)
       --keyword-tlds-priority Use priority keywords only on --keyword-tlds
       --no-compound           Skip two-sided Compound permutations (on by default)
       --no-subdomain-prefix   Skip client-label lure names (on by default)
-      --locale CODE           Locale keyword pack (default: auto from the client suffix)
+      --locale CODE           Locale keyword pack: auto, false/none, or pack code (pl, es, fr, it, de; default: auto)
       --no-cyrillic           Skip Cyrillic homoglyphs (on by default)
       --hosted                Include Hosted PaaS subdomain candidates (off by default)
       --hosted-suffixes LIST  Comma-separated PaaS suffixes (default: pages.dev)
@@ -55,6 +57,9 @@ defmodule Mix.Tasks.Twist do
       mix twist --format json -o results.json example.com
       mix twist --mx-only --priority-keywords example.com
       mix twist -k homoglyph,bitsquatting example.com
+      mix twist --keyword-packs crypto --hosted --numeric-affix --aliases graph thegraph.com
+      mix twist --keyword-packs cloud --products teams,outlook,azure microsoft.com
+      mix twist --pseudo-tlds --locale false example.pl
 
   """
 
@@ -83,6 +88,7 @@ defmodule Mix.Tasks.Twist do
           priority_keywords: :boolean,
           extra_keywords: :string,
           keyword_packs: :string,
+          products: :string,
           keywords_file: :string,
           aliases: :string,
           keyword_tlds: :string,
@@ -155,13 +161,14 @@ defmodule Mix.Tasks.Twist do
         priority_keywords_only: Keyword.get(opts, :priority_keywords, false),
         extra_keywords: parse_csv_opt(Keyword.get(opts, :extra_keywords)) || [],
         keyword_packs: parse_csv_opt(Keyword.get(opts, :keyword_packs)) || [],
+        products: parse_csv_opt(Keyword.get(opts, :products)) || [],
         aliases: parse_csv_opt(Keyword.get(opts, :aliases)) || [],
         keyword_tlds: parse_csv_opt(Keyword.get(opts, :keyword_tlds)) || :default,
         keyword_tlds_scope:
           if(Keyword.get(opts, :keyword_tlds_priority, false), do: :priority, else: :active),
         compound: Keyword.get(opts, :compound, defaults[:compound]),
         subdomain_prefix: Keyword.get(opts, :subdomain_prefix, defaults[:subdomain_prefix]),
-        locale: Keyword.get(opts, :locale, defaults[:locale]),
+        locale: parse_locale_opt(Keyword.get(opts, :locale, defaults[:locale])),
         cyrillic: Keyword.get(opts, :cyrillic, defaults[:cyrillic]),
         hosted: Keyword.get(opts, :hosted, defaults[:hosted]),
         hosted_suffixes:
@@ -257,6 +264,17 @@ defmodule Mix.Tasks.Twist do
     |> String.split(",", trim: true)
     |> Enum.map(&String.trim/1)
     |> Enum.reject(&(&1 == ""))
+  end
+
+  @doc false
+  def parse_locale_opt(value) when value in [:auto, false, nil], do: value
+
+  def parse_locale_opt(raw) when is_binary(raw) do
+    case raw |> String.trim() |> String.downcase() do
+      v when v in ["", "auto"] -> :auto
+      v when v in ["false", "none", "off"] -> false
+      code -> code
+    end
   end
 
   defp parse_keywords_opt(opts) do

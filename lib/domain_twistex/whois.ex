@@ -67,12 +67,18 @@ defmodule DomainTwistex.Whois do
 
     `{:ok, map}` or `{:error, reason}` where map contains:
       * `:domain` - The domain looked up
-      * `:source` - "rdap" or "whois"
+      * `:source` - `"rdap"` or `"whois"`
+      * `:registered` - Whether the domain appears registered
       * `:registrar` - Domain registrar name
-      * `:creation_date` - Domain creation date
-      * `:expiration_date` - Domain expiration date
-      * `:status` - List of domain status codes
-      * `:nameservers` - List of nameservers
+      * `:creation_date` - Domain creation timestamp string (or `nil`)
+      * `:age_days` - Computed integer age in days from `:creation_date` (or `nil`)
+      * `:expiration_date` - Domain expiration timestamp string (or `nil`)
+      * `:updated_date` - Last updated timestamp string (or `nil`)
+      * `:status` - List of domain status codes (or `nil`)
+      * `:nameservers` - List of nameservers (or `nil`)
+      * `:registrant`, `:admin_contact`, `:tech_contact`, `:abuse_contact` - Contact
+        map (RDAP) or redaction/availability string
+      * `:raw_data` - Raw response string (only included when `raw: true`)
 
   """
   @spec lookup(String.t(), keyword()) :: lookup_result()

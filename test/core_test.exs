@@ -3,8 +3,12 @@ defmodule DomainTwistex.CoreTest do
 
   alias DomainTwistex.{Domain, HTTP, IDNA, SPF, Utils}
 
+  doctest DomainTwistex
   doctest DomainTwistex.IDNA
   doctest DomainTwistex.Domain
+  doctest DomainTwistex.Permutate
+  doctest DomainTwistex.SPF
+  doctest DomainTwistex.Utils
 
   describe "IDNA" do
     test "encodes RFC 3492 sample labels" do
@@ -284,6 +288,15 @@ defmodule DomainTwistex.CoreTest do
                  {{8, 8, 8, 8}, 5353},
                  {{0x2606, 0x4700, 0, 0, 0, 0, 0, 0x1111}, 53}
                ]
+    end
+
+    test "parses CLI --locale values including disable tokens" do
+      assert Mix.Tasks.Twist.parse_locale_opt(:auto) == :auto
+      assert Mix.Tasks.Twist.parse_locale_opt("auto") == :auto
+      assert Mix.Tasks.Twist.parse_locale_opt("false") == false
+      assert Mix.Tasks.Twist.parse_locale_opt("none") == false
+      assert Mix.Tasks.Twist.parse_locale_opt("off") == false
+      assert Mix.Tasks.Twist.parse_locale_opt("PL") == "pl"
     end
   end
 end

@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.5.0
+
+### New
+
+- Added opt-in `:cloud` keyword pack (`priv/keywords/cloud.txt`: `cloudinfra`, `cloudplatform`, `cloudresources`, `compute`, `computeservices`, `hosting`, `infra`, `resources`, `serverinfra`, `servers`, `virtualcompute`, `virtualservers`, `vps`, `vpshosting`) via `:keyword_packs`.
+- Added opt-in `:products` option (CLI `--products`) to emit hyphenated `<brand>-<product>` and bounded two-token stacks (`<brand>-<product>-<kw>`, `<brand>-<kw><product>`, `<brand>-<kw>-<product>`) over `online`, `web`, `login`, and `app` under `Keyword` (13 names per product per TLD).
+- Added mail-verification carrier apexes (`mail-verify-center.com`, `verify-center.com`, `verifycenter.com`, `mailverify.com`) to `SubdomainPrefix` and exposed `Permutate.lure_registrations/0`.
+
+### Fixed
+
+- `mix twist --locale false` (or `none` / `off`) now disables auto locale detection instead of raising an unknown-locale error.
+- Grouped `DomainTwistex.SPF.Providers.*` under `"SPF Providers"` in ExDoc so `Core` modules lead the sidebar, synced missing options and return fields across `README.md` and module docs, and enabled doctests for `DomainTwistex`, `Permutate`, `SPF`, and `Utils`.
+
 ## v1.4.0
 
 ### New

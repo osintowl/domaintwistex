@@ -214,6 +214,9 @@ defmodule DomainTwistex.Permutate do
   @external_resource crypto_keywords_path =
                        Path.join([:code.priv_dir(:domaintwistex), "keywords", "crypto.txt"])
 
+  @external_resource cloud_keywords_path =
+                       Path.join([:code.priv_dir(:domaintwistex), "keywords", "cloud.txt"])
+
   @tlds tlds_path |> File.read!() |> String.split("\n", trim: true)
   @raw_keywords keywords_path |> File.read!() |> String.split("\n", trim: true)
   @keywords (@raw_keywords ++ @priority_keywords) |> Enum.uniq() |> Enum.sort()
@@ -227,8 +230,12 @@ defmodule DomainTwistex.Permutate do
   }
 
   @keyword_packs %{
-    "crypto" => crypto_keywords_path |> File.read!() |> String.split("\n", trim: true)
+    "crypto" => crypto_keywords_path |> File.read!() |> String.split("\n", trim: true),
+    "cloud" => cloud_keywords_path |> File.read!() |> String.split("\n", trim: true)
   }
+
+  # Capped generic words stacked with caller-supplied :products tokens.
+  @product_keywords ~w(online web login app)
 
   # Short tokens that are too noisy for every Keyword join. They are not in
   # keywords.txt. Hyphen-only tokens never glue to the brand. Suffix-only
@@ -296,7 +303,11 @@ defmodule DomainTwistex.Permutate do
     {"addmypasskey", "com"},
     {"passkeyadd", "com"},
     {"passkeydeploy", "com"},
-    {"mountmykey", "com"}
+    {"mountmykey", "com"},
+    {"mail-verify-center", "com"},
+    {"verify-center", "com"},
+    {"verifycenter", "com"},
+    {"mailverify", "com"}
   ]
 
   @thematic_host_labels ~w(it helpdesk sso)
@@ -392,12 +403,19 @@ defmodule DomainTwistex.Permutate do
   def locale_keywords, do: @locale_keywords
 
   @doc """
-  Returns opt-in vertical keyword packs keyed by pack name (e.g. `"crypto"`).
+  Returns opt-in vertical keyword packs keyed by pack name (`"crypto"`, `"cloud"`).
 
   Enable packs via `:keyword_packs`. Packs stay out of `keywords/0`.
   """
   @spec keyword_packs() :: %{optional(String.t()) => [String.t()]}
   def keyword_packs, do: @keyword_packs
+
+  @doc """
+  Returns the built-in lure and carrier registrations (`{label, tld}` pairs)
+  used by `SubdomainPrefix`.
+  """
+  @spec lure_registrations() :: [{String.t(), String.t()}]
+  def lure_registrations, do: @lure_registrations
 
   @doc """
   Returns the prioritized high-signal phishing, SSO, recruiting, and legal keyword list.
@@ -424,8 +442,12 @@ defmodule DomainTwistex.Permutate do
       or a custom list of keyword strings
     * `:priority_keywords_only` - Alias for `keywords: :priority` (default: false)
     * `:extra_keywords` - Additional keyword strings appended to `:keywords` (default: `[]`)
-    * `:keyword_packs` - Opt-in vertical keyword packs (e.g. `[:crypto]`) appended to
+    * `:keyword_packs` - Opt-in vertical keyword packs (e.g. `[:crypto, :cloud]`) appended to
       `Keyword`, `Hosted`, and `NumericAffix` (default: `[]`)
+    * `:products` - Per-brand sub-product names (e.g. `["teams", "outlook", "azure", "iis"]`)
+      emitted under `Keyword` as `<brand>-<product>` and stacked with `online`, `web`, `login`,
+      and `app` (`<brand>-<product>-<kw>`, `<brand>-<kw><product>`, `<brand>-<kw>-<product>`)
+      (default: `[]`)
     * `:aliases` - Short brand tokens or tickers (e.g. `["vrtx"]`, `["night"]`, `["graph"]`)
       run through `Keyword`, `Compound`, `SubdomainPrefix`, `Hosted`, and `NumericAffix` only
       (default: `[]`)
@@ -440,10 +462,12 @@ defmodule DomainTwistex.Permutate do
     * `:locale` - `:auto` (default, uses the pack for the client suffix's
       country code), `false`, or a pack code such as `"pl"`
     * `:cyrillic` - Include Cyrillic single-char and whole-script homoglyphs (default: true)
-    * `:hosted` - Include `Hosted` PaaS subdomain candidates (default: false)
+    * `:hosted` - Include `Hosted` PaaS subdomain candidates; also appends active
+      `:keyword_packs` labels (default: false)
     * `:hosted_suffixes` - PaaS suffixes for `Hosted` (default: `["pages.dev"]`)
-    * `:lure_roots` - Extra `SubdomainPrefix` registrations, as `"label.tld"`
-      strings or `{label, tld}` pairs (default: `[]`)
+    * `:lure_roots` - Extra `SubdomainPrefix` registrations appended to
+      `lure_registrations/0`, as `"label.tld"` strings or `{label, tld}` pairs
+      (default: `[]`)
     * `:years` - Prefix priority keywords with this year and the next
       (`2026-login-brand`, default: false)
     * `:keyword_typos` - Also join transposition, repetition, and omission of
@@ -460,8 +484,10 @@ defmodule DomainTwistex.Permutate do
       repetition, or replacement on labels of 5–12 characters, capped at 48
       extra names per kind
     * `:numeric_affix` - Include `NumericAffix` 1–99 counters on hyphenated
-      keyword+brand pairs, capped to priority keywords plus active packs unless
-      `:keywords` is an explicit list (default: false)
+      keyword+brand pairs across the target domain, `:aliases`, explicit
+      `:keyword_tlds`, and `:hosted_suffixes` when `hosted: true`; capped to
+      priority keywords plus active packs unless `:keywords` is an explicit list
+      (default: false)
     * `:kinds` - Only generate these kinds, as strings (`"Homoglyph"`) or
       atoms (`:homoglyph`). Overrides the boolean kind toggles above.
 
@@ -507,6 +533,11 @@ defmodule DomainTwistex.Permutate do
     case Keyword.get(opts, :aliases, []) do
       list when is_list(list) -> :ok
       bad -> raise ArgumentError, "invalid :aliases option: #{inspect(bad)}"
+    end
+
+    case Keyword.get(opts, :products, []) do
+      list when is_list(list) -> :ok
+      bad -> raise ArgumentError, "invalid :products option: #{inspect(bad)}"
     end
 
     case Keyword.get(opts, :keyword_tlds, :default) do
@@ -1091,7 +1122,35 @@ defmodule DomainTwistex.Permutate do
         limited ++ typos ++ years
       end)
 
-    standard ++ extras
+    product_forms =
+      for {target_tld, _} <- tlds_and_keywords,
+          b <- targets,
+          product <- product_tokens(opts),
+          entry <- product_keyword_forms(b, product, target_tld) do
+        entry
+      end
+
+    standard ++ extras ++ product_forms
+  end
+
+  defp product_tokens(opts) do
+    opts
+    |> Keyword.get(:products, [])
+    |> normalize_tokens()
+    |> Enum.reject(&(&1 == "" or String.contains?(&1, ".")))
+  end
+
+  defp product_keyword_forms(brand, product, tld) do
+    stacked =
+      Enum.flat_map(@product_keywords, fn kw ->
+        [
+          perm("#{brand}-#{product}-#{kw}", tld, "Keyword"),
+          perm("#{brand}-#{kw}#{product}", tld, "Keyword"),
+          perm("#{brand}-#{kw}-#{product}", tld, "Keyword")
+        ]
+      end)
+
+    [perm("#{brand}-#{product}", tld, "Keyword") | stacked]
   end
 
   defp limited_keyword_forms(brand, tld) do
