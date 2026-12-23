@@ -946,6 +946,7 @@ co.bz
 co.ci
 co.cl
 co.cm
+co.com
 co.cr
 co.dm
 co.gg
@@ -2104,6 +2105,7 @@ govt.nz
 gp
 gq
 gr
+gr.com
 gr.it
 gr.jp
 grainger

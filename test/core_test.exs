@@ -26,7 +26,11 @@ defmodule DomainTwistex.CoreTest do
     test "splits using the public suffix list" do
       assert Domain.split("example.com") == {"example", "com"}
       assert Domain.split("a.b.example.co.uk") == {"example", "co.uk"}
+      assert Domain.split("my.lastpass.co.com") == {"lastpass", "co.com"}
+      assert Domain.split("ollama.gr.com") == {"ollama", "gr.com"}
+      assert Domain.split("sub.example.com.ph") == {"example", "com.ph"}
       assert Domain.registrable("spf.protection.outlook.com") == "outlook.com"
+      assert Domain.registrable("my.lastpass.co.com") == "lastpass.co.com"
     end
 
     test "normalizes messy input" do
@@ -234,6 +238,26 @@ defmodule DomainTwistex.CoreTest do
                public_ips: ["93.184.216.34"],
                mx_records: []
              })
+    end
+
+    test "resolves second-level .ph wildcard zones instead of truncating to apex .ph" do
+      assert Twist.wildcard_zone(%{fqdn: "example.ph", tld: "ph", kind: "Tld"}) == "ph"
+
+      assert Twist.wildcard_zone(%{fqdn: "example.com.ph", tld: "com.ph", kind: "Tld"}) ==
+               "com.ph"
+
+      assert Twist.wildcard_zone(%{fqdn: "example.net.ph", tld: "net.ph", kind: "Tld"}) ==
+               "net.ph"
+
+      assert Twist.wildcard_zone(%{fqdn: "example.org.ph", tld: "org.ph", kind: "Tld"}) ==
+               "org.ph"
+
+      assert Twist.wildcard_zone(%{fqdn: "my.com.ph", tld: "ph", kind: "Subdomain"}) == "com.ph"
+      assert Twist.wildcard_zone(%{fqdn: "my.net.ph", tld: "ph", kind: "Subdomain"}) == "net.ph"
+      assert Twist.wildcard_zone(%{fqdn: "my.org.ph", tld: "ph", kind: "Subdomain"}) == "org.ph"
+
+      assert Twist.wildcard_zone(%{fqdn: "acme.pages.dev", tld: "pages.dev", kind: "Hosted"}) ==
+               "pages.dev"
     end
   end
 

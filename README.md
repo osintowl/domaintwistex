@@ -4,7 +4,7 @@ DomainTwistex is a pure Elixir library for domain name permutation generation an
 
 ## Features
 
-- **24 permutation algorithms** - Addition, Bitsquatting, Hyphenation, HyphenationTldBoundary, Insertion, Omission, Repetition, Replacement, Subdomain, Transposition, VowelSwap, VowelShuffle, DoubleVowelInsertion, Keyword, Compound, SubdomainPrefix, TLD, FauxTLD, Mapped, Homoglyph (Latin + Cyrillic), Hosted, NumeralSwap, TokenReorder, and NumericAffix
+- **26 permutation algorithms** - Addition, Bitsquatting, Hyphenation, HyphenationTldBoundary, Insertion, Omission, Repetition, Replacement, Subdomain, Transposition, VowelSwap, VowelShuffle, DoubleVowelInsertion, Keyword, Compound, SubdomainPrefix, TLD, FauxTLD, Mapped, Homoglyph (Latin + Cyrillic), Hosted, NumeralSwap, TokenReorder, NumericAffix, BrandTypoKeyword, and CollapsedSuffix
 - **IDN-aware** - homoglyph permutations are punycode-encoded (`xn--`) so they actually resolve; the Unicode form is kept for display
 - **Public-suffix aware** - `https://mail.example.co.uk/login` is analyzed as `example.co.uk`
 - **Two-stage scanning** - one cheap A query per permutation at high concurrency, full enrichment only for registered names
@@ -27,7 +27,7 @@ Add `domaintwistex` to your list of dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:domaintwistex, "~> 1.5"}
+    {:domaintwistex, "~> 1.6"}
   ]
 end
 ```
@@ -121,10 +121,11 @@ DomainTwistex.permutations("microsoft.com",
   products: ["teams", "outlook", "azure", "iis"]
 )
 
-# Built-in wordlists and carrier apexes (for CT / passive DNS watchlists)
+# Built-in wordlists, hosted defaults, and carrier apexes (for CT / passive DNS watchlists)
 DomainTwistex.Permutate.keyword_packs()
 DomainTwistex.Permutate.locale_keywords()
 DomainTwistex.Permutate.lure_registrations()
+DomainTwistex.Permutate.hosted_suffixes()
 ```
 
 ### Distributed Scanning
@@ -145,6 +146,8 @@ mix twist --format json -o results.json example.com
 mix twist -k homoglyph,bitsquatting example.com
 mix twist --keyword-packs crypto --hosted --numeric-affix --aliases graph thegraph.com
 mix twist --keyword-packs cloud --products teams,outlook,azure microsoft.com
+mix twist --keyword-packs travel --brand-typo-keywords hostelworld.com
+mix twist --collapsed-suffix taxes.gov.il
 mix twist --pseudo-tlds --locale false example.pl
 
 # Refresh the bundled IANA WHOIS server map (priv/whois_servers.json)
@@ -169,7 +172,7 @@ mix update_whois_servers
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `tlds` | `:common` | `:common` (curated, including `us.com` and `it.com`), `:pseudo` (common plus the private-suffix class), `:all`, or a list |
+| `tlds` | `:common` | `:common` (curated, including `us.com`, `it.com`, `co.com`, `gr.com`, `us.org`), `:pseudo` (common plus the private-suffix class), `:all`, or a list |
 | `kinds` | all | Only these kinds, e.g. `[:homoglyph, "Tld"]` |
 | `faux_tld` | `false` | Include FauxTld permutations |
 | `double_vowel` | `true` | Include DoubleVowelInsertion |
@@ -177,9 +180,9 @@ mix update_whois_servers
 | `keywords` | `:default` | `:default` (full built-in list), `:priority`, or a custom list of strings |
 | `priority_keywords_only` | `false` | Alias for `keywords: :priority` |
 | `extra_keywords` | `[]` | Additional keyword strings appended to `keywords` |
-| `keyword_packs` | `[]` | Opt-in vertical keyword packs (e.g. `[:crypto, :cloud]`) appended to `Keyword`, `Hosted`, and `NumericAffix` |
-| `products` | `[]` | Per-brand sub-product names (e.g. `["teams", "outlook", "azure"]`) stacked with `online`, `web`, `login`, and `app` under `Keyword` |
-| `aliases` | `[]` | Brand tickers or short names (e.g. `["vrtx"]`, `["night"]`, `["graph"]`) run through `Keyword`, `Compound`, `SubdomainPrefix`, `Hosted`, and `NumericAffix` |
+| `keyword_packs` | `[]` | Opt-in vertical keyword packs (e.g. `[:crypto, :cloud, :travel, :dev]`) appended to `Keyword`, `Hosted`, `NumericAffix`, `BrandTypoKeyword`, and `CollapsedSuffix` |
+| `products` | `[]` | Per-brand sub-product names (e.g. `["teams", "outlook", "azure"]`) stacked with `online`, `web`, `login`, `app`, and `<brand><product>helpdesk` under `Keyword` |
+| `aliases` | `[]` | Brand tickers or short names (e.g. `["vrtx"]`, `["night"]`, `["graph"]`) run through `Keyword`, `Compound`, `SubdomainPrefix`, `Hosted`, `NumericAffix`, `BrandTypoKeyword`, and `CollapsedSuffix` |
 | `keyword_tlds` | `:default` | `:default` (adds `.com` priority pass for non-`.com` targets), `[]`, or a list of TLDs |
 | `keyword_tlds_scope` | `:active` | `:active` or `:priority` for explicit `keyword_tlds` |
 | `compound` | `true` | Include two-sided `Compound` wrappers (`my{b}sso`, `on{b}zendesk`, etc.) |
@@ -187,7 +190,7 @@ mix update_whois_servers
 | `locale` | `:auto` | `:auto` (from client suffix: `"pl"`, `"es"`, `"fr"`, `"it"`, `"de"`), an explicit pack code (e.g. `"pl"`), or `false` |
 | `cyrillic` | `true` | Include Cyrillic single-character and whole-script homoglyphs |
 | `hosted` | `false` | Include `Hosted` PaaS subdomain candidates (`connect-pages-{b}.pages.dev`, plus active `keyword_packs` labels) |
-| `hosted_suffixes` | `["pages.dev"]` | PaaS suffixes used when `hosted` is enabled |
+| `hosted_suffixes` | `["pages.dev", "vercel.app", "netlify.app"]` | PaaS suffixes used when `hosted` is enabled |
 | `lure_roots` | `[]` | Extra `SubdomainPrefix` registrations (`"label.tld"` or `{label, tld}`) appended to `Permutate.lure_registrations/0` |
 | `years` | `false` | Prefix priority keywords with this year and the next |
 | `keyword_typos` | `false` | Join transposition, repetition, and omission of priority keywords onto the brand |
@@ -197,6 +200,8 @@ mix update_whois_servers
 | `reorder_parts` | `[]` | Closed-compound tokens, e.g. `["jersey", "mikes"]` |
 | `typo_depth` | `1` | `2` adds a second omission, repetition, or replacement, capped at 48 names per kind |
 | `numeric_affix` | `false` | Append or prepend 1–99 counters to hyphenated keyword+brand pairs across target domain, `aliases`, explicit `keyword_tlds`, and `hosted_suffixes` (when `hosted: true`); capped to priority keywords + active packs unless `keywords` is a list |
+| `brand_typo_keywords` | `false` | Pair one-edit brand typos (plus brand plural) with hyphenated keywords for brands of 6+ characters; capped to priority keywords + active packs unless `keywords` is a list and bounded at 10,000 per target+TLD |
+| `collapsed_suffix` | `false` | Collapse multi-part public suffixes (`gov.il` -> `govil`, `co.uk` -> `couk`) onto the brand and priority/`doc`/`document` keywords on `.com`, `.org`, and `.online` |
 
 ## Inspection Results
 
@@ -257,6 +262,8 @@ Results where `wildcard: true`, `public_ips: []`, and `mx_records: []` are filte
 | NumeralSwap | Arabic, Roman, and spelled numerals at a label edge (opt-in) |
 | TokenReorder | Reordered multi-word brand tokens (opt-in) |
 | NumericAffix | 1–2 digit counters on hyphenated keyword+brand pairs (opt-in) |
+| BrandTypoKeyword | One-edit brand typos paired with hyphenated keywords (opt-in) |
+| CollapsedSuffix | Multi-part public suffix collapsed into label on common TLDs (opt-in) |
 
 ## Modules
 

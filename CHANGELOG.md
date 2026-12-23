@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.6.0
+
+### New
+
+- Added CentralNic private suffixes `co.com` and `gr.com` to `priv/tlds.txt`, `@pseudo_tlds`, and `@common_tlds`, and promoted `us.org` into `@common_tlds` so `Domain.split/1`, `Tld`, and `FauxTld` handle them out of the box.
+- Added opt-in `:travel` (`priv/keywords/travel.txt`: `arrival`, `booking`, `checkin`, `guest`, `guestdetails`, `guests`, `prearrival`, `precheckin`, `preconfirm`, `reserv`, `reservation`, `reservations`, `stay`, `stays`) and `:dev` (`priv/keywords/dev.txt`: `cli`, `desktop`, `labs`) keyword packs via `:keyword_packs`.
+- Added opt-in `BrandTypoKeyword` (`brand_typo_keywords: true`, CLI `--brand-typo-keywords`) pairing priority-ordered one-edit brand typos (starting with `<brand>s`, then `Omission`, `Transposition`, `Repetition`, `Replacement`, `Insertion`, and `Addition`) with hyphenated keywords for brands of 6+ characters, scoped to priority keywords + active packs unless `:keywords` is explicit and capped at 10,000 entries per target+TLD.
+- Added opt-in `CollapsedSuffix` (`collapsed_suffix: true`, CLI `--collapsed-suffix`) collapsing multi-part public suffixes (`gov.il` -> `govil`, `co.uk` -> `couk`) onto `<brand>-<collapsed>` and `<kw>-<brand>-<collapsed>` across `.com`, `.org`, and `.online` (plus explicit `:keyword_tlds`).
+- Expanded default `Hosted` PaaS suffixes to `["pages.dev", "vercel.app", "netlify.app"]` and exposed `Permutate.hosted_suffixes/0`.
+- Added leading `com-<brand>` / `com-<brand>1` (and target suffix prefix) forms, `com-gift-cards.com`, and 10 financial/vishing carrier apexes (`moible.online`, `depositsecure.site`, `refund.ac`, `mobiles.forum`, `securecase.us`, `caseportal.site`, `insuredgate.xyz`, `offical.info`, `offical.one`, `verify-notice.site`) to `SubdomainPrefix`.
+- Added `{brand}helpdeskchat` and `onlinehelpdesk{brand}` to `Compound`, unhyphenated `{brand}{product}helpdesk` to `:products`, and hyphen-prefix-only `use-<brand>` to `Keyword`.
+
+### Keywords
+
+Added to `priv/keywords.txt`: `caseportal`, `confirms`, `depositsecure`, `document`, `documents`, `download`, `helper`, `infopage`, `infos`, `install`, `installer`, `insuredgate`, `passkeycare`, `securecase`, `secured`, and `webdetails`.
+
+These stay out of the global defaults on purpose: bare `insured`, `case`, `moible`, `offical`, and `use` (hyphen-prefix only); `.date`, `.forum`, `.ac`, `.garden`, `.luxe`, and `.casa` in `@common_tlds` (already available via `tlds: :all`); unconfirmed bare-domain passkey/helpdesk leads from #27 (pass via `:lure_roots`); and non-finite random-suffix / brandless monitoring patterns.
+
+### Fixed
+
+- Hardened registry wildcard zone resolution in `Twist` so hits crossing into second-level public suffixes (such as `com.ph`, `net.ph`, and `org.ph`) always probe their second-level wildcard zone rather than truncating to apex `.ph`.
+
 ## v1.5.0
 
 ### New

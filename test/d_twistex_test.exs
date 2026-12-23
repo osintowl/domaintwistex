@@ -770,7 +770,7 @@ defmodule DomainTwistex.PermutateTest do
 
       fqdns = MapSet.new(perms, & &1.fqdn)
 
-      assert length(perms) == 2 * 13
+      assert length(perms) == 2 * 14
       assert MapSet.member?(fqdns, "microsoft-teams-online.com")
       assert MapSet.member?(fqdns, "microsoft-teams-web.com")
       assert MapSet.member?(fqdns, "microsoft-webteams.com")
@@ -778,6 +778,7 @@ defmodule DomainTwistex.PermutateTest do
       assert MapSet.member?(fqdns, "microsoft-teams-login.com")
       assert MapSet.member?(fqdns, "microsoft-teams-app.com")
       assert MapSet.member?(fqdns, "microsoft-teams.com")
+      assert MapSet.member?(fqdns, "microsoftteamshelpdesk.com")
       assert MapSet.member?(fqdns, "microsoft-iis.com")
       # Three-letter products are kept hyphen-delimited rather than glued to the brand
       refute MapSet.member?(fqdns, "microsoftiis.com")
@@ -817,6 +818,236 @@ defmodule DomainTwistex.PermutateTest do
       assert MapSet.member?(zalando, "zalando.mail-verify-center.com")
     end
 
+    test "v1.6.0 pseudo-TLDs, keywords, compounds, hosted defaults, and SubdomainPrefix carriers" do
+      for suffix <- ~w(co.com gr.com us.org) do
+        assert suffix in Permutate.common_tlds()
+        assert suffix in Permutate.pseudo_tlds()
+      end
+
+      tlds =
+        "lastpass.com"
+        |> Permutate.generate_permutations(kinds: [:tld])
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(tlds, "lastpass.co.com")
+      assert MapSet.member?(tlds, "lastpass.gr.com")
+      assert MapSet.member?(tlds, "lastpass.us.org")
+
+      keywords =
+        "claude.com"
+        |> Permutate.generate_permutations(kinds: [:keyword])
+        |> MapSet.new(& &1.fqdn)
+
+      for expected <- [
+            "claude-install.com",
+            "install-claude.com",
+            "claude-download.com",
+            "claude-installer.com",
+            "use-claude.com",
+            "claude-helper.com",
+            "claude-securecase.com",
+            "claude-caseportal.com",
+            "claude-depositsecure.com",
+            "claude-insuredgate.com",
+            "claude-confirms.com",
+            "claude-secured.com",
+            "claude-infos.com",
+            "claude-webdetails.com",
+            "claude-infopage.com",
+            "claude-document.com",
+            "claude-documents.com",
+            "claude-passkeycare.com"
+          ] do
+        assert MapSet.member?(keywords, expected), "expected #{expected}"
+      end
+
+      # `use` is hyphen-prefix-only and excluded from priv/keywords.txt
+      refute MapSet.member?(keywords, "useclaude.com")
+      refute MapSet.member?(keywords, "claude-use.com")
+      refute "use" in Permutate.keywords()
+      refute "moible" in Permutate.keywords()
+      refute "offical" in Permutate.keywords()
+
+      compounds =
+        "barclays.com"
+        |> Permutate.generate_permutations(kinds: [:compound])
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(compounds, "barclayshelpdeskchat.com")
+      assert MapSet.member?(compounds, "onlinehelpdeskbarclays.com")
+
+      sub_google =
+        "google.com"
+        |> Permutate.generate_permutations(kinds: [:subdomain_prefix])
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(sub_google, "com-google.com")
+      assert MapSet.member?(sub_google, "com-google1.com")
+      assert MapSet.member?(sub_google, "com-google.icu")
+      assert MapSet.member?(sub_google, "google.com-gift-cards.com")
+
+      sub_chase =
+        "chase.com"
+        |> Permutate.generate_permutations(kinds: [:subdomain_prefix])
+        |> MapSet.new(& &1.fqdn)
+
+      for {label, tld} <- [
+            {"com-gift-cards", "com"},
+            {"moible", "online"},
+            {"depositsecure", "site"},
+            {"refund", "ac"},
+            {"mobiles", "forum"},
+            {"securecase", "us"},
+            {"caseportal", "site"},
+            {"insuredgate", "xyz"},
+            {"offical", "info"},
+            {"offical", "one"},
+            {"verify-notice", "site"}
+          ] do
+        assert {label, tld} in Permutate.lure_registrations()
+        assert MapSet.member?(sub_chase, "chase.#{label}.#{tld}")
+      end
+
+      assert Permutate.hosted_suffixes() == ["pages.dev", "vercel.app", "netlify.app"]
+
+      hosted_fqdns =
+        "acme.com"
+        |> Permutate.generate_permutations(kinds: [:hosted], hosted: true)
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(hosted_fqdns, "acme-login.pages.dev")
+      assert MapSet.member?(hosted_fqdns, "acme-login.vercel.app")
+      assert MapSet.member?(hosted_fqdns, "acme-verify.netlify.app")
+    end
+
+    test "travel and dev keyword packs stay opt-in and feed Keyword and Hosted" do
+      for {pack, expected_words} <- [
+            {"travel",
+             ~w(arrival booking checkin guest guestdetails guests prearrival precheckin preconfirm reserv reservation reservations stay stays)},
+            {"dev", ~w(cli desktop labs)}
+          ] do
+        lines =
+          :domaintwistex
+          |> :code.priv_dir()
+          |> Path.join("keywords/#{pack}.txt")
+          |> File.read!()
+          |> String.split("\n", trim: true)
+
+        assert lines == Enum.uniq(lines)
+        assert lines == Enum.sort(lines)
+        assert Enum.all?(lines, &(&1 == String.downcase(&1)))
+        assert lines == Permutate.keyword_packs()[pack]
+
+        for word <- expected_words do
+          assert word in lines
+          refute word in Permutate.keywords()
+        end
+      end
+
+      default_fqdns =
+        "hostelworld.com"
+        |> Permutate.generate_permutations(kinds: [:keyword])
+        |> MapSet.new(& &1.fqdn)
+
+      refute MapSet.member?(default_fqdns, "guest-hostelworld.com")
+      refute MapSet.member?(default_fqdns, "hostelworld-cli.com")
+
+      travel_fqdns =
+        "hostelworld.com"
+        |> Permutate.generate_permutations(kinds: [:keyword], keyword_packs: [:travel])
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(travel_fqdns, "guest-hostelworld.com")
+      assert MapSet.member?(travel_fqdns, "hostelworld-reservations.com")
+      assert MapSet.member?(travel_fqdns, "hostelworld-guestdetails.com")
+
+      dev_fqdns =
+        "openclaw.com"
+        |> Permutate.generate_permutations(kinds: [:keyword], keyword_packs: [:dev])
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(dev_fqdns, "openclaw-cli.com")
+      assert MapSet.member?(dev_fqdns, "openclaw-desktop.com")
+      assert MapSet.member?(dev_fqdns, "openclaw-labs.com")
+    end
+
+    test "BrandTypoKeyword is opt-in, enforces minimum length, and bounds output" do
+      refute Enum.any?(
+               Permutate.generate_permutations("hostelworld.com"),
+               &(&1.kind == "BrandTypoKeyword")
+             )
+
+      # Short labels (< 6 chars) are skipped to avoid noisy dictionary collisions
+      assert Permutate.generate_permutations("aeon.com",
+               kinds: [:brand_typo_keyword],
+               brand_typo_keywords: true
+             ) == []
+
+      focused =
+        Permutate.generate_permutations("hostelworld.com",
+          kinds: [:brand_typo_keyword],
+          keywords: ["info", "confirms"],
+          keyword_packs: [:travel]
+        )
+
+      fqdns = MapSet.new(focused, & &1.fqdn)
+      assert MapSet.member?(fqdns, "hostelworlds-info.com")
+      assert MapSet.member?(fqdns, "hostelworlds-reservations.com")
+      assert MapSet.member?(fqdns, "hostelword-confirms.com")
+      assert MapSet.member?(fqdns, "hostlworld-guestdetails.com")
+      assert MapSet.member?(fqdns, "hostleworld-confirms.com")
+      assert MapSet.member?(fqdns, "info-hostelsworld.com")
+      assert Enum.all?(focused, &(&1.kind == "BrandTypoKeyword"))
+
+      # Default priority run is capped per target+TLD
+      bounded =
+        Permutate.generate_permutations("hostelworld.com",
+          kinds: [:brand_typo_keyword],
+          keyword_packs: [:travel]
+        )
+
+      assert length(bounded) <= 10_000
+      assert "hostelworlds-reservations.com" in Enum.map(bounded, & &1.fqdn)
+    end
+
+    test "CollapsedSuffix is opt-in and only applies to multi-part public suffixes" do
+      refute Enum.any?(
+               Permutate.generate_permutations("taxes.gov.il"),
+               &(&1.kind == "CollapsedSuffix")
+             )
+
+      assert Permutate.generate_permutations("example.com",
+               kinds: [:collapsed_suffix],
+               collapsed_suffix: true
+             ) == []
+
+      govil =
+        Permutate.generate_permutations("taxes.gov.il",
+          kinds: [:collapsed_suffix],
+          collapsed_suffix: true
+        )
+
+      govil_fqdns = MapSet.new(govil, & &1.fqdn)
+      assert MapSet.member?(govil_fqdns, "taxes-govil.com")
+      assert MapSet.member?(govil_fqdns, "taxes-govil.org")
+      assert MapSet.member?(govil_fqdns, "taxes-govil.online")
+      assert MapSet.member?(govil_fqdns, "doc-taxes-govil.org")
+      assert MapSet.member?(govil_fqdns, "document-taxes-govil.com")
+      assert MapSet.member?(govil_fqdns, "login-taxes-govil.com")
+      assert Enum.all?(govil, &(&1.kind == "CollapsedSuffix"))
+
+      couk =
+        Permutate.generate_permutations("example.co.uk",
+          kinds: [:collapsed_suffix],
+          keywords: []
+        )
+        |> MapSet.new(& &1.fqdn)
+
+      assert MapSet.member?(couk, "example-couk.com")
+      assert MapSet.member?(couk, "example-couk.org")
+      assert MapSet.member?(couk, "example-couk.online")
+    end
+
     test "rejects malformed permutation options" do
       assert_raise ArgumentError, fn ->
         Permutate.generate_permutations("test.com", keywords: :bogus)
@@ -848,6 +1079,14 @@ defmodule DomainTwistex.PermutateTest do
 
       assert_raise ArgumentError, fn ->
         Permutate.generate_permutations("test.com", numeric_affix: "yes")
+      end
+
+      assert_raise ArgumentError, fn ->
+        Permutate.generate_permutations("test.com", brand_typo_keywords: "yes")
+      end
+
+      assert_raise ArgumentError, fn ->
+        Permutate.generate_permutations("test.com", collapsed_suffix: "yes")
       end
     end
   end

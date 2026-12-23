@@ -1,0 +1,14 @@
+arrival
+booking
+checkin
+guest
+guestdetails
+guests
+prearrival
+precheckin
+preconfirm
+reserv
+reservation
+reservations
+stay
+stays

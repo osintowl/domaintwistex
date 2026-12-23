@@ -55,6 +55,8 @@ defmodule DomainTwistex.Twist do
     :reorder_parts,
     :typo_depth,
     :numeric_affix,
+    :brand_typo_keywords,
+    :collapsed_suffix,
     :kinds
   ]
   @dns_keys [:nameservers, :dns_timeout, :retries]
@@ -109,7 +111,7 @@ defmodule DomainTwistex.Twist do
       locale: :auto,
       cyrillic: true,
       hosted: false,
-      hosted_suffixes: ["pages.dev"],
+      hosted_suffixes: Permutate.hosted_suffixes(),
       lure_roots: [],
       years: false,
       keyword_typos: false,
@@ -119,6 +121,8 @@ defmodule DomainTwistex.Twist do
       reorder_parts: [],
       typo_depth: 1,
       numeric_affix: false,
+      brand_typo_keywords: false,
+      collapsed_suffix: false,
       kinds: nil
     ]
   end
@@ -150,7 +154,8 @@ defmodule DomainTwistex.Twist do
         `:keyword_tlds`, `:keyword_tlds_scope`, `:compound`, `:subdomain_prefix`, `:locale`,
         `:cyrillic`, `:hosted`, `:hosted_suffixes`, `:lure_roots`, `:years`,
         `:keyword_typos`, `:numeral_swap`, `:spelled_numbers`, `:token_reorder`,
-        `:reorder_parts`, `:typo_depth`, `:numeric_affix`, `:kinds` — see
+        `:reorder_parts`, `:typo_depth`, `:numeric_affix`, `:brand_typo_keywords`,
+        `:collapsed_suffix`, `:kinds` — see
         `DomainTwistex.Permutate.generate_permutations/2`
 
   ## Returns
@@ -582,7 +587,7 @@ defmodule DomainTwistex.Twist do
   end
 
   defp classify_probe({:ok, {perm, {:ok, probe}}}, {events, failed, wildcards}, dns_opts) do
-    {set, wildcards} = wildcard_set(wildcards, perm.tld, dns_opts)
+    {set, wildcards} = wildcard_set(wildcards, wildcard_zone(perm), dns_opts)
 
     event =
       if probe.ips != [] and MapSet.size(set) > 0 and
@@ -608,15 +613,28 @@ defmodule DomainTwistex.Twist do
     {events, [{perm, :timeout} | failed], wildcards}
   end
 
-  # Registry wildcard IPs per TLD, probed lazily only for TLDs with hits
-  defp wildcard_set(cache, tld, dns_opts) do
+  @doc false
+  def wildcard_zone(%{kind: "Hosted", tld: tld}), do: tld
+
+  def wildcard_zone(%{fqdn: fqdn, tld: tld}) do
+    {_name, suffix} = Domain.split(fqdn)
+
+    if Domain.suffix?(suffix) and byte_size(suffix) > byte_size(tld) do
+      suffix
+    else
+      tld
+    end
+  end
+
+  # Registry wildcard IPs per zone, probed lazily only for zones with hits
+  defp wildcard_set(cache, zone, dns_opts) do
     case cache do
-      %{^tld => set} ->
+      %{^zone => set} ->
         {set, cache}
 
       _ ->
-        set = DNS.wildcard_ips(tld, dns_opts)
-        {set, Map.put(cache, tld, set)}
+        set = DNS.wildcard_ips(zone, dns_opts)
+        {set, Map.put(cache, zone, set)}
     end
   end
 

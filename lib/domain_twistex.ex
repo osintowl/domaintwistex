@@ -2,7 +2,7 @@ defmodule DomainTwistex do
   @moduledoc """
   Domain permutation and typosquatting detection library.
 
-  DomainTwistex generates domain permutations using 24 different algorithms,
+  DomainTwistex generates domain permutations using 26 different algorithms,
   checks which ones are registered with a fast two-stage DNS pipeline, and
   enriches hits with MX/SPF/DMARC, HTTP/TLS, WHOIS/RDAP data, baseline
   comparison signals, and fuzzy similarity. Results are raw data, left for an
@@ -44,9 +44,9 @@ defmodule DomainTwistex do
     * `:keywords` - `:default`, `:priority`, or a custom list of keyword strings
     * `:priority_keywords_only` - Alias for `keywords: :priority` (default: false)
     * `:extra_keywords` - Additional keywords appended to `:keywords`
-    * `:keyword_packs` - Opt-in vertical keyword packs (e.g. `[:crypto, :cloud]`)
-    * `:products` - Per-brand sub-product names (e.g. `["teams", "outlook", "azure"]`) stacked with `online`, `web`, `login`, and `app` under `Keyword`
-    * `:aliases` - Brand tickers or short names run through `Keyword`, `Compound`, `SubdomainPrefix`, `Hosted`, and `NumericAffix`
+    * `:keyword_packs` - Opt-in vertical keyword packs (e.g. `[:crypto, :cloud, :travel, :dev]`)
+    * `:products` - Per-brand sub-product names (e.g. `["teams", "outlook", "azure"]`) stacked with `online`, `web`, `login`, `app`, and unhyphenated `helpdesk` under `Keyword`
+    * `:aliases` - Brand tickers or short names run through `Keyword`, `Compound`, `SubdomainPrefix`, `Hosted`, `NumericAffix`, `BrandTypoKeyword`, and `CollapsedSuffix`
     * `:keyword_tlds` - `:default`, `[]`, or a list of extra TLDs for `Keyword` permutations
     * `:keyword_tlds_scope` - `:active` (default) or `:priority` for explicit `:keyword_tlds`
     * `:compound` - Include two-sided `Compound` wrappers (default: true)
@@ -54,7 +54,7 @@ defmodule DomainTwistex do
     * `:locale` - `:auto` (default), `false`, or a pack code such as `"pl"`
     * `:cyrillic` - Include Cyrillic homoglyphs (default: true)
     * `:hosted` - Include `Hosted` PaaS subdomain candidates (default: false)
-    * `:hosted_suffixes` - PaaS suffixes for `Hosted` (default: `["pages.dev"]`)
+    * `:hosted_suffixes` - PaaS suffixes for `Hosted` (default: `["pages.dev", "vercel.app", "netlify.app"]`)
     * `:lure_roots` - Extra lure registrations for `SubdomainPrefix`
     * `:years` - Prefix priority keywords with this year and the next (default: false)
     * `:keyword_typos` - Join typos of priority keywords onto the brand (default: false)
@@ -64,13 +64,15 @@ defmodule DomainTwistex do
     * `:reorder_parts` - Closed-compound tokens for `TokenReorder`, e.g. `["jersey", "mikes"]`
     * `:typo_depth` - `1` (default) or `2` for a capped second typo edit
     * `:numeric_affix` - 1–99 counters on hyphenated keyword+brand pairs (default: false)
+    * `:brand_typo_keywords` - One-edit brand typos (plus brand plural) paired with hyphenated keywords (default: false)
+    * `:collapsed_suffix` - Multi-part public suffix collapsed into label (`gov.il` -> `govil`, default: false)
     * `:kinds` - Only generate these permutation kinds, e.g. `[:homoglyph, :bitsquatting]`
 
   See `DomainTwistex.Twist.analyze_domain/2` for the full list.
 
   ## Permutation Types
 
-  The library generates 24 types of domain permutations:
+  The library generates 26 types of domain permutations:
 
     * Addition - Appending characters (examplea.com)
     * Bitsquatting - Single bit flips (axample.com)

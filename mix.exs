@@ -1,7 +1,7 @@
 defmodule DomainTwistex.MixProject do
   use Mix.Project
 
-  @version "1.5.0"
+  @version "1.6.0"
   @source_url "https://github.com/osintowl/domaintwistex"
 
   def project do
@@ -36,7 +36,7 @@ defmodule DomainTwistex.MixProject do
   defp description do
     """
     Pure Elixir domain permutation and typosquatting detection engine.
-    Generates 24 permutation types, resolves concurrently with DNS/WHOIS
+    Generates 26 permutation types, resolves concurrently with DNS/WHOIS
     enrichment, SPF analysis, and fuzzy matching for suspicious domain detection.
     """
   end

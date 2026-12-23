@@ -19,7 +19,7 @@ defmodule Mix.Tasks.Twist do
       --mx-only               Only show domains with MX records
       --priority-keywords     Use only high-priority phishing keywords (faster)
       --extra-keywords LIST   Comma-separated extra keywords to append
-      --keyword-packs LIST    Comma-separated vertical keyword packs (e.g. crypto,cloud)
+      --keyword-packs LIST    Comma-separated vertical keyword packs (e.g. crypto,cloud,travel,dev)
       --products LIST         Comma-separated sub-product names (e.g. teams,outlook,azure)
       --keywords-file FILE    Newline-separated custom keyword list file
       --aliases LIST          Comma-separated brand tickers/short names (e.g. vrtx,kmx)
@@ -30,7 +30,7 @@ defmodule Mix.Tasks.Twist do
       --locale CODE           Locale keyword pack: auto, false/none, or pack code (pl, es, fr, it, de; default: auto)
       --no-cyrillic           Skip Cyrillic homoglyphs (on by default)
       --hosted                Include Hosted PaaS subdomain candidates (off by default)
-      --hosted-suffixes LIST  Comma-separated PaaS suffixes (default: pages.dev)
+      --hosted-suffixes LIST  Comma-separated PaaS suffixes (default: pages.dev,vercel.app,netlify.app)
       --lure-roots LIST       Extra lure registrations (label.tld or label|tld)
       --years                 Prefix priority keywords with this year and the next
       --keyword-typos         Join typos of priority keywords onto the brand
@@ -40,6 +40,8 @@ defmodule Mix.Tasks.Twist do
       --reorder-parts LIST    Brand tokens to reorder (e.g. jersey,mikes)
       --typo-depth N          1 (default) or 2 for a second omission/repetition/replacement
       --numeric-affix         Append or prepend 1-99 counters to keyword+brand pairs
+      --brand-typo-keywords   Pair one-edit brand typos with hyphenated keywords (brands of 6+ chars)
+      --collapsed-suffix      Collapse multi-part public suffixes into label (e.g. gov.il -> govil)
       --pseudo-tlds           Add the private-suffix class (us.com, it.com, ...) to TLD swaps
       --all-tlds              Use the full public suffix list for TLD swaps (~7K)
       --faux-tld              Include FauxTld permutations
@@ -108,6 +110,8 @@ defmodule Mix.Tasks.Twist do
           reorder_parts: :string,
           typo_depth: :integer,
           numeric_affix: :boolean,
+          brand_typo_keywords: :boolean,
+          collapsed_suffix: :boolean,
           pseudo_tlds: :boolean,
           all_tlds: :boolean,
           faux_tld: :boolean,
@@ -185,6 +189,8 @@ defmodule Mix.Tasks.Twist do
         reorder_parts: parse_csv_opt(Keyword.get(opts, :reorder_parts)) || [],
         typo_depth: Keyword.get(opts, :typo_depth, 1),
         numeric_affix: Keyword.get(opts, :numeric_affix, false),
+        brand_typo_keywords: Keyword.get(opts, :brand_typo_keywords, false),
+        collapsed_suffix: Keyword.get(opts, :collapsed_suffix, false),
         tlds: tld_choice(opts),
         faux_tld: Keyword.get(opts, :faux_tld, false),
         vowel_shuffle: Keyword.get(opts, :vowel_shuffle, false),
